@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,7 +13,7 @@ val gitCount: Int = try {
 } catch (e: Exception) { 1 }
 
 // Release signing key: keystore.properties next to the root build file (never committed), or RELEASE_* environment variables on GitHub.
-val keyProps = java.util.Properties().apply {
+val keyProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
