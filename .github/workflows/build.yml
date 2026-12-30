@@ -1,0 +1,71 @@
+name: Build and release
+
+# Builds the signed APK on GitHub (no laptop needed) and publishes it as a release.
+# The app's "Check for updates" button reads the latest release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the version number is the commit count
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.5
+
+      - name: Restore the release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "RELEASE_KEYSTORE_B64 secret is missing: refusing to publish an APK signed with a throw-away key."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Build release APK
+        env:
+          RELEASE_STORE_FILE: ${{ runner.temp }}/release.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: mymovieapp
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          COUNT=$(git rev-list --count HEAD)
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          cp "$APK" "MyMovieApp-v${COUNT}.apk"
+          NOTES=$(git log -1 --format=%B | grep -v -e '^Co-Authored-By' -e '^Claude-Session' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+          gh release create "v${COUNT}" "MyMovieApp-v${COUNT}.apk" \
+            --title "MyMovieApp 1.0.${COUNT}" \
+            --notes "$NOTES" \
+            --latest
+
+      - name: Keep the APK on the run page too
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyMovieApp-apk
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 14

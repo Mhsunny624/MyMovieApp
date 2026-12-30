@@ -5,6 +5,19 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Version number = number of commits, so every push is a newer version (the in-app update check compares these).
+val gitCount: Int = try {
+    providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText.get().trim().toInt()
+} catch (e: Exception) { 1 }
+
+// Release signing key: keystore.properties next to the root build file (never committed), or RELEASE_* environment variables on GitHub.
+val keyProps = java.util.Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signProp(name: String, env: String): String? = keyProps.getProperty(name) ?: System.getenv(env)
+
+
 android {
     namespace = "com.mymovieapp.app"
     compileSdk = 36
@@ -13,18 +26,31 @@ android {
         applicationId = "com.mymovieapp.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = gitCount
+        versionName = "1.0.$gitCount"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }   // LibVLC is big: keep only the phone/TV CPUs
     }
 
+    signingConfigs {
+        val storePath = signProp("storeFile", "RELEASE_STORE_FILE")
+        if (storePath != null && file(storePath).exists()) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = signProp("storePassword", "RELEASE_STORE_PASSWORD")
+                keyAlias = signProp("keyAlias", "RELEASE_KEY_ALIAS") ?: "mymovieapp"
+                keyPassword = signProp("keyPassword", "RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
+
     buildTypes {
         release {
-            // Not debuggable (fast), signed with the debug key so it installs over the debug app.
+            // Not debuggable (fast). Signed with the release key (keystore.properties locally, secrets on GitHub); falls back to the debug key if neither exists.
             // Code shrinking is off: it broke the PC share (SMB) library, which loads classes by reflection.
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -122,6 +123,19 @@ fun SettingsScreen(vm: LibraryViewModel, nav: NavController) {
             if (syncOpen) SyncToTvDialog(vm) { syncOpen = false }
             if (pullOpen) SyncToTvDialog(vm, pull = true) { pullOpen = false }
         }
+        run {
+            var updateOpen by remember { mutableStateOf(false) }
+            val appCtx = LocalContext.current
+            Text(
+                "APP", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp,
+                modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp)
+            )
+            Card(colors = CardDefaults.cardColors(containerColor = CardBg, contentColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+                SettingsRow("Check for updates", "Version ${com.mymovieapp.app.data.Updater.current(appCtx).name}", Icons.Filled.SystemUpdate) { updateOpen = true }
+            }
+            if (updateOpen) UpdateDialog { updateOpen = false }
+        }
+
         if (hasPin) {
             Text(
                 "PRIVATE", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp,
