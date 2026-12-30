@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -167,6 +170,15 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
                 }
             }
     }
+    // Home extras above the grid (only when nothing is searched or filtered): a banner and "Continue watching".
+    val homeOn = query.isBlank() && filt == Filt.ALL && all.isNotEmpty()
+    val contAll = remember(all) { all.filter { it.progress > 0f && !it.watched }.sortedByDescending { it.lastWatched }.take(15) }
+    val resumeHero = contAll.isNotEmpty()
+    val heroItem = if (!homeOn) null else contAll.firstOrNull() ?: all.maxByOrNull { it.title.addedAt }
+    val contRow = if (resumeHero) contAll.drop(1) else contAll
+    val headerCount = if (!homeOn) 0 else (if (heroItem != null) 1 else 0) + (if (contRow.isNotEmpty()) 2 else 0) + 1
+
+
 
     var castOpen by remember { mutableStateOf(false) }
     if (castOpen) CastDialog(vm, null, false, pad = true) { castOpen = false }
@@ -245,13 +257,25 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    if (homeOn) {
+                        heroItem?.let { h -> item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { HeroBanner(vm, nav, h, resumeHero) } }
+                        if (contRow.isNotEmpty()) {
+                            item(key = "contH", span = { GridItemSpan(maxLineSpan) }) { HomeSectionTitle("Continue watching") }
+                            item(key = "contR", span = { GridItemSpan(maxLineSpan) }) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    rowItems(contRow, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(if (tv) 120.dp else 100.dp)) }
+                                }
+                            }
+                        }
+                        item(key = "allH", span = { GridItemSpan(maxLineSpan) }) { HomeSectionTitle(if (wantSeries) "All series" else "All films") }
+                    }
                     items(list, key = { it.title.id }) { item -> TitleCard(vm, nav, item) }
                 }
                 FastScroller(
                     itemCount = list.size,
-                    firstVisible = { gridState.firstVisibleItemIndex },
+                    firstVisible = { (gridState.firstVisibleItemIndex - headerCount).coerceAtLeast(0) },
                     scrolling = gridState.isScrollInProgress,
-                    onJump = { i -> scope.launch { gridState.scrollToItem(i) } },
+                    onJump = { i -> scope.launch { gridState.scrollToItem(i + headerCount) } },
                     modifier = Modifier.align(Alignment.TopEnd)
                 )
             }

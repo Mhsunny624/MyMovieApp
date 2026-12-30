@@ -1,0 +1,11 @@
+package:com.mymovieapp.app
+package:com.stremio.one
+package:com.tcl.browser
+package:org.videolan.vlc
+package:io.gh.reisxd.tizentube.cobalt
+package:com.netflix.ninja
+package:com.brave.browser
+package:com.google.android.youtube.tv
+package:com.cxinventor.file.explorer
+package:com.spocky.projengmenu
+package:com.viewlift.hoichoi

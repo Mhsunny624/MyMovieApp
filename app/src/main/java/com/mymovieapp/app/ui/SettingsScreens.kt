@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -88,23 +90,29 @@ fun SettingsScreen(vm: LibraryViewModel, nav: NavController) {
     var req by remember { mutableStateOf<PinRequest?>(null) }
     var confirmRemove by remember { mutableStateOf(false) }
     var timing by remember { mutableStateOf(false) }
+    val stashUrl by vm.stashServerUrl.collectAsStateWithLifecycle()
+
     val lockAfter by vm.vault.lockAfterSec.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
         Text("Settings", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 16.dp, bottom = 12.dp))
-        SettingsSection("Media", nav, listOf(
+        SettingsSection("Library", nav, listOf(
             Triple("Libraries", "Folders, USB and network shares", "settings/libraries"),
             Triple("Scan", "TMDB key and titles that need a match", "settings/scan"),
+            Triple("Stash", if (stashUrl != null) "Connected to ${stashUrl!!.substringAfter("://")}" else "Performers, server and drives", "settings/stash"),
             Triple("Data & storage", "What this device keeps", "settings/storage")
         ))
-        SettingsSection("Live TV", nav, listOf(
-            Triple("Playlists", "M3U playlists that feed Live TV", "settings/livetv")
+        SettingsSection("Watching", nav, listOf(
+            Triple("Playback", "Player and autoplay", "settings/playback"),
+            Triple("Subtitles", "Style and download sources", "settings/subtitles"),
+            Triple("Live TV playlists", "M3U playlists that feed Live TV", "settings/livetv")
         ))
+
         if (com.mymovieapp.app.ui.LocalIsTv.current) CastReceiverSection()
         else {
             var syncOpen by remember { mutableStateOf(false) }
             var pullOpen by remember { mutableStateOf(false) }
             Text(
-                "TV", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp,
+                "DEVICES", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp,
                 modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp)
             )
             Card(colors = CardDefaults.cardColors(containerColor = CardBg, contentColor = Color.White), shape = RoundedCornerShape(16.dp)) {
@@ -114,15 +122,6 @@ fun SettingsScreen(vm: LibraryViewModel, nav: NavController) {
             if (syncOpen) SyncToTvDialog(vm) { syncOpen = false }
             if (pullOpen) SyncToTvDialog(vm, pull = true) { pullOpen = false }
         }
-        SettingsSection("Playback", nav, listOf(
-            Triple("Playback", "Live TV player, autoplay", "settings/playback")
-        ))
-        SettingsSection("Stash", nav, listOf(
-            Triple("Stash", "Browse your library by performer", "settings/stash")
-        ))
-        SettingsSection("Subtitles", nav, listOf(
-            Triple("Subtitles", "Style and download sources", "settings/subtitles")
-        ))
         if (hasPin) {
             Text(
                 "PRIVATE", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp,
@@ -162,6 +161,7 @@ private fun CastReceiverSection() {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var pin by remember { mutableStateOf(com.mymovieapp.app.data.CastReceiver.pin(ctx)) }
     val ip = remember { com.mymovieapp.app.data.CastReceiver.localIp() ?: "not on Wi-Fi" }
+    var phoneSyncOpen by remember { mutableStateOf(false) }
     Text(
         "CAST FROM PHONE", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp,
         modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 8.dp)
@@ -173,7 +173,53 @@ private fun CastReceiverSection() {
         Card(colors = CardDefaults.cardColors(containerColor = CardBg, contentColor = Color.White), shape = RoundedCornerShape(16.dp)) {
             SettingsRow("New PIN", "Phones will need the new PIN") { pin = com.mymovieapp.app.data.CastReceiver.newPin(ctx) }
         }
+        if (phoneSyncOpen) PhoneSyncDialog(pin, ip) { phoneSyncOpen = false }
+        Card(colors = CardDefaults.cardColors(containerColor = CardBg, contentColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+            SettingsRow("Sync from phone", "Get playlists, shares and settings from the app on your phone") { phoneSyncOpen = true }
+        }
     }
+}
+
+/** TV: waits for the phone's "Sync to TV" and shows how far the loading has got. */
+@Composable
+private fun PhoneSyncDialog(pin: String, ip: String, onClose: () -> Unit) {
+    var p by remember { mutableStateOf(com.mymovieapp.app.data.SyncProgress.json()) }
+    LaunchedEffect(Unit) { while (true) { p = com.mymovieapp.app.data.SyncProgress.json(); kotlinx.coroutines.delay(500) } }
+    val running = p.optBoolean("running")
+    val total = p.optInt("total")
+    val d = p.optInt("done")
+    val rs = p.optJSONArray("results")
+    AlertDialog(
+        modifier = Modifier.dialogWidth(),
+        onDismissRequest = onClose,
+        title = { Text("Sync from phone") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (running) {
+                    if (total == 0) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent)
+                        Text(p.optString("label"), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        val sub = p.optDouble("sub", 0.0).toFloat()
+                        val frac = ((d + sub) / total).coerceIn(0f, 1f)
+                        LinearProgressIndicator(progress = { frac.coerceAtLeast(0.02f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
+                        Text("${p.optString("label")}  ($d of $total) · ${(frac * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        p.optString("detail").takeIf { it.isNotBlank() }?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
+                    }
+                } else {
+                    if (total > 0 || (rs != null && rs.length() > 0)) Text("All done ($d of $total)", fontWeight = FontWeight.SemiBold)
+                    else {
+                        Text("Waiting for your phone…", fontWeight = FontWeight.SemiBold)
+                        Text("On the phone: Settings → Sync to TV → pick this TV, then tick what to send.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("PIN  $pin", fontWeight = FontWeight.Bold)
+                        Text("Not listed on the phone? Type the address $ip", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (rs != null) for (i in 0 until rs.length()) Text("• " + rs.getString(i), color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } }
+    )
 }
 
 @Composable
@@ -185,7 +231,7 @@ private fun SettingsSection(title: String, nav: NavController, rows: List<Triple
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEach { (t, sub, r) ->
             Card(colors = CardDefaults.cardColors(containerColor = CardBg, contentColor = Color.White), shape = RoundedCornerShape(16.dp)) {
-                SettingsRow(t, sub) { nav.navigate(r) }
+                SettingsRow(t, sub, settingsIcon(r)) { nav.navigate(r) }
             }
         }
     }
@@ -343,7 +389,7 @@ private fun EditShareDialog(vm: LibraryViewModel, folder: LibraryFolder, onDismi
                 if (isSmb) AppTextField(share, { share = it }, label = { Text("Share name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 AppTextField(path, { path = it }, label = { Text(if (isSmb) "Folder inside share (optional)" else "Folder (e.g. /Movies)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 AppTextField(user, { user = it }, label = { Text("Username (blank = guest)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                AppTextField(pass, { pass = it }, label = { Text("Password (blank = keep the saved one)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                PasswordField(pass, { pass = it }, label = { Text("Password (blank = keep the saved one)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 if (isSmb) AppTextField(domain, { domain = it }, label = { Text("Domain (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
@@ -421,7 +467,7 @@ private fun SmbDialog(vm: LibraryViewModel, onDismiss: () -> Unit) {
 
                 AppTextField(host, { host = it }, label = { Text("Host or IP (e.g. 192.168.1.10)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 AppTextField(user, { user = it }, label = { Text("Username (blank = guest)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                AppTextField(pass, { pass = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                PasswordField(pass, { pass = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 AppTextField(domain, { domain = it }, label = { Text("Domain (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 OutlinedButton(
@@ -518,7 +564,7 @@ private fun FtpDialog(vm: LibraryViewModel, onDismiss: () -> Unit) {
                 AppTextField(port, { port = it.filter(Char::isDigit).take(5) }, label = { Text("Port (usually 21)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 AppTextField(folder, { folder = it }, label = { Text("Folder (optional, e.g. /Movies)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 AppTextField(user, { user = it }, label = { Text("Username (blank = anonymous)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                AppTextField(pass, { pass = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                PasswordField(pass, { pass = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 Text("Plain FTP is not encrypted, so avoid passwords you use elsewhere.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
@@ -715,7 +761,7 @@ private fun SourceDialog(vm: LibraryViewModel, existing: SubtitleSource?, onDism
                 if (info.key) AppTextField(key, { key = it }, label = { Text("API key") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (info.login) {
                     AppTextField(user, { user = it }, label = { Text("Username (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    AppTextField(pass, { pass = it }, label = { Text("Password (optional)") }, singleLine = true,
+                    PasswordField(pass, { pass = it }, label = { Text("Password (optional)") }, singleLine = true,
                         visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
                 }
                 result?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("Works")) Accent else MaterialTheme.colorScheme.error) }
@@ -774,6 +820,7 @@ fun StorageScreen(vm: LibraryViewModel, nav: NavController) {
         }
         val thumbResult by vm.thumbResult.collectAsStateWithLifecycle()
         thumbResult?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
+        Button(onClick = { vm.fillDurations(network = true) }, shape = RoundedCornerShape(16.dp)) { Text("Read video lengths now") }
         ConfirmButton(
             "Recreate all thumbnails",
             "Every picture made from your own videos is deleted and made again, which can take a while with many or large files. TMDB posters are not affected."
@@ -823,4 +870,23 @@ fun StorageScreen(vm: LibraryViewModel, nav: NavController) {
             }
         )
     }
+}
+
+/** Password box with an eye button that shows or hides what you typed. */
+@Composable
+fun PasswordField(
+    value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
+    label: (@Composable () -> Unit)? = null, singleLine: Boolean = true,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = PasswordVisualTransformation()
+) {
+    var show by remember { mutableStateOf(false) }
+    AppTextField(
+        value, onValueChange, modifier = modifier, label = label, singleLine = singleLine,
+        visualTransformation = if (show) androidx.compose.ui.text.input.VisualTransformation.None else visualTransformation,
+        trailingIcon = {
+            androidx.compose.material3.IconButton(onClick = { show = !show }) {
+                Icon(if (show) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (show) "Hide password" else "Show password")
+            }
+        }
+    )
 }

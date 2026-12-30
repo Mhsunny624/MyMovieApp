@@ -20,12 +20,12 @@ object Durations {
     private val lock = Mutex()   // runs one pass at a time; extra calls simply wait their turn
 
     /** folder = null reads everything still missing; otherwise only that library folder. */
-    suspend fun fill(ctx: Context, dao: LibraryDao, folder: String? = null) = withContext(Dispatchers.IO) {
+    suspend fun fill(ctx: Context, dao: LibraryDao, folder: String? = null, network: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
             val tried = HashSet<Long>()
             while (true) {
                 val all = if (folder == null) dao.videosWithoutDuration() else dao.videosWithoutDurationIn(folder)
-                val todo = all.filter { it.id !in tried }
+                val todo = all.filter { it.id !in tried && (network || !(it.uri.startsWith("smb://") || it.uri.startsWith("ftp://"))) }
                 if (todo.isEmpty()) break
                 coroutineScope {
                     todo.map { v ->

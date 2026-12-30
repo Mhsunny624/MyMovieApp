@@ -295,7 +295,7 @@ private fun AddWebDialog(vm: LibraryViewModel, onDismiss: () -> Unit) {
                 AppTextField(name, { name = it }, singleLine = true, label = { Text("Name (optional)") }, modifier = Modifier.fillMaxWidth())
                 AppTextField(url, { url = it }, singleLine = true, label = { Text("Address, e.g. http://192.168.0.10/movies/") }, modifier = Modifier.fillMaxWidth())
                 AppTextField(user, { user = it }, singleLine = true, label = { Text("Username (optional)") }, modifier = Modifier.fillMaxWidth())
-                AppTextField(
+                PasswordField(
                     pass, { pass = it }, singleLine = true, label = { Text("Password (optional)") },
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
                 )

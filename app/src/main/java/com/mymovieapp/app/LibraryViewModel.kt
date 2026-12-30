@@ -24,7 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 /** Value of the source filter that means "videos picked one by one, not from a folder". */
 const val LOOSE_SOURCE = "\u0000loose"
-data class LibraryItem(val title: Title, val files: Int, val watched: Boolean, val videoId: Long = 0, val videoUri: String? = null, val durationMs: Long = 0)
+data class LibraryItem(val title: Title, val files: Int, val watched: Boolean, val videoId: Long = 0, val videoUri: String? = null, val durationMs: Long = 0, val progress: Float = 0f, val lastWatched: Long = 0)
 data class Shelf(val items: List<LibraryItem> = emptyList())
 data class PlaylistDraft(val name: String, val url: String, val channels: List<Channel>, val groups: List<Pair<String, Int>>)
 /** mode: 0 all, 1 favourites, 2 recent, 3 one group */
@@ -53,7 +53,12 @@ private fun buildShelf(titles: List<Title>, allVideos: List<Video>, prog: List<P
     val items = titles.mapNotNull { t ->
         val vs = byTitle[t.id] ?: return@mapNotNull null
         val first = vs.sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }, { it.fileName })).first()
-        LibraryItem(t, vs.size, vs.all { pm[it.uri]?.isWatched() == true }, first.id, first.uri, first.durationMs)
+        // The video of this title that was watched last and not finished: drives "Continue watching" and the bar on the poster.
+        val inProg = vs.mapNotNull { pm[it.uri] }.filter { !it.isWatched() && it.positionMs > 5000 && it.durationMs > 0 }.maxByOrNull { it.updatedAt }
+        LibraryItem(
+            t, vs.size, vs.all { pm[it.uri]?.isWatched() == true }, first.id, first.uri, first.durationMs,
+            progress = inProg?.let { it.positionMs.toFloat() / it.durationMs } ?: 0f, lastWatched = inProg?.updatedAt ?: 0L
+        )
     }
 
     return Shelf(items)
@@ -454,14 +459,14 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
 
     private var durJob: kotlinx.coroutines.Job? = null
     /** Reads missing video lengths in the background; does nothing if it's already running. */
-    fun fillDurations(folder: String? = null) {
-        viewModelScope.launch { try { Durations.fill(getApplication(), dao, folder) } catch (_: Exception) {} }
+    fun fillDurations(folder: String? = null, network: Boolean = false) {
+        viewModelScope.launch { try { Durations.fill(getApplication(), dao, folder, network) } catch (_: Exception) {} }
     }
     private suspend fun safeScan(f: LibraryFolder) {
         try {
             scanner.scan(f)
-            fillDurations(f.uri)
             try { syncStashDrives(false) } catch (_: Throwable) {}
+            fillDurations(f.uri)   // network shares are skipped here; "Read video lengths now" in Settings reads those
         } catch (e: Exception) {
             notice.value = "Couldn't read ${f.name}: ${e.message ?: "unreachable"}. Your existing library was kept."
         }
@@ -819,7 +824,9 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
                 label = "${t.name} · S${v.season ?: 0}E${v.episode ?: 0}"
                 gk = "t${t.id}"
             } else if (v.folderUri != null) {
-                val sib = dao.videosInFolder(v.folderUri)
+                // Next / previous / shuffle stay inside the category (sub-folder) this video is in, not the whole source.
+                val all = dao.videosInFolder(v.folderUri)
+                val sib = if (v.subPath == null) all else all.filter { it.subPath == v.subPath }
                 gk = "f${v.folderUri}"
                 pool = sib.filter { it.id != v.id }.map { it.id }
                 val i = sib.indexOfFirst { it.id == v.id }
@@ -1087,7 +1094,22 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
         override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { add(it) }
     }
 
-    private suspend fun fetchChannels(raw: String): Pair<List<Channel>?, String?> = withContext(Dispatchers.IO) {
+    /** Playlist servers often answer 5xx / 429 when busy or when the account is already in use, so those are retried twice after a pause. */
+    private suspend fun fetchChannels(raw: String): Pair<List<Channel>?, String?> {
+        var res = fetchChannelsOnce(raw)
+        for (wait in longArrayOf(4_000, 12_000)) {
+            val err = res.second ?: break
+            if (res.first != null || !(err.startsWith("HTTP 5") || err == "HTTP 429")) break
+            if (SyncProgress.running) SyncProgress.detail = "The playlist server said $err. Trying again…"
+            kotlinx.coroutines.delay(wait)
+            res = fetchChannelsOnce(raw)
+        }
+        val err = res.second
+        if (res.first == null && err != null && err.startsWith("HTTP 5")) return null to "$err. The playlist server is refusing requests (busy, or the login is already in use elsewhere). Try again later."
+        return res
+    }
+
+    private suspend fun fetchChannelsOnce(raw: String): Pair<List<Channel>?, String?> = withContext(Dispatchers.IO) {
         try {
             val (clean, headers) = StreamHeaders.split(raw.trim())
             val rb = Request.Builder().url(clean).header("User-Agent", StreamHeaders.uaOf(headers))
@@ -1685,10 +1707,47 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
     // Drives: the Stash data written onto a drive by the PC (MyMovieApp_stash\\stash.json) is picked up when the drive is there.
     private val stashDrives = StashDrives(app)
     val stashDriveList = MutableStateFlow(stashDrives.trees().toList())
-    init { viewModelScope.launch { kotlinx.coroutines.delay(2500); try { syncStashDrives(false) } catch (_: Throwable) {} } }
+    private val stashServer = StashServerPrefs(app)
+    val stashServerUrl = MutableStateFlow(stashServer.load()?.url)
+    fun saveStashServer(url: String, key: String) {
+        stashServer.save(url, key)
+        stashServerUrl.value = stashServer.load()?.url
+        stashMsg.value = "Connecting to Stash…"
+        viewModelScope.launch { syncStashServer(true, true) }
+    }
+    fun syncStashNow() { stashMsg.value = "Syncing from Stash…"; viewModelScope.launch { syncStashServer(true, true) } }
+    fun disconnectStashServer() {
+        stashServer.clear(); stashServerUrl.value = null
+        stashMsg.value = "Disconnected from the Stash server. The data already imported stays on this device."
+    }
+    init { viewModelScope.launch { kotlinx.coroutines.delay(2500); try { syncStashDrives(false) } catch (_: Throwable) {}; try { syncStashServer(false, false) } catch (_: Throwable) {} } }
 
     /** Looks for new or changed Stash data on every connected drive (library folders and drives linked in Settings). Returns a one-line result. */
-    suspend fun syncStashDrives(report: Boolean): String = withContext(Dispatchers.IO) {
+    private val stashLock = kotlinx.coroutines.sync.Mutex()
+    /** One import at a time: startup, every scan and "Check drives now" can all ask for one. */
+    suspend fun syncStashDrives(report: Boolean): String = stashLock.withLock { syncStashDrivesNow(report) }
+    /** Reads performers, photos and covers straight from a Stash server. On app start it only runs when Stash has changed. */
+    suspend fun syncStashServer(report: Boolean, force: Boolean): String = stashLock.withLock {
+        withContext(Dispatchers.IO) {
+            val cfg = stashServer.load() ?: return@withContext "No Stash server set."
+            val ctx = getApplication<Application>()
+            val msg = try {
+                val sig = StashServer.signature(cfg)
+                if (!force && stashServer.sig == sig) "Stash data is up to date."
+                else {
+                    val r = StashImport.fromServer(ctx, AppDb.get(ctx), cfg, force)
+                    stashServer.sig = sig
+                    try { seedStashCovers() } catch (_: Throwable) {}
+                    "Synced from Stash: ${r.scenes} scenes, ${r.performers} performers."
+                }
+            } catch (t: Throwable) { "Couldn't sync from Stash: ${t.message ?: t.javaClass.simpleName}" }
+            if (report || msg.startsWith("Synced")) stashMsg.value = msg
+            msg
+        }
+    }
+
+
+    private suspend fun syncStashDrivesNow(report: Boolean): String = withContext(Dispatchers.IO) {
         val ctx = getApplication<Application>()
         val db = AppDb.get(ctx)
         val candidates = (stashDrives.trees() + dao.foldersNow().map { it.uri }.filter { it.startsWith("content://") }).distinct()

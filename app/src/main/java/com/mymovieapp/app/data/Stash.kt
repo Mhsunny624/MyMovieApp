@@ -8,6 +8,10 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -119,7 +123,21 @@ object StashImport {
         })
     }
 
-    private suspend fun run(ctx: Context, db: AppDb, merge: Boolean, src: Src): Result = withContext(Dispatchers.IO) {
+    /** Reads the data straight from a running Stash (no export folder needed). Only missing pictures are downloaded unless [force]. */
+    suspend fun fromServer(ctx: Context, db: AppDb, cfg: StashServerCfg, force: Boolean): Result {
+        val pack = withContext(Dispatchers.IO) { StashServer.pack(cfg) }
+        return run(ctx, db, true, object : Src {
+            override fun json(): String = pack.json
+            override fun photos(): Map<String, () -> InputStream?> = pack.photoUrls.entries.associate { (id, url) ->
+                "p$id.jpg" to { StashServer.photo(cfg, url)?.let { java.io.ByteArrayInputStream(it) } }
+            }
+            override fun covers(): Map<String, () -> InputStream?> = pack.sceneIds.associate { id ->
+                "s$id.jpg" to { StashServer.cover(cfg, id)?.let { java.io.ByteArrayInputStream(it) } }
+            }
+        }, skipExisting = !force)
+    }
+
+    private suspend fun run(ctx: Context, db: AppDb, merge: Boolean, src: Src, skipExisting: Boolean = false): Result = withContext(Dispatchers.IO) {
         val j = JSONObject(src.json())
         val photos = src.photos()
         val covers = src.covers()
@@ -157,22 +175,40 @@ object StashImport {
         }
 
         // photos first (a failure here leaves the old data untouched)
-        val dest = File(ctx.filesDir, "stash/performers")
-        if (!merge) dest.deleteRecursively()
-        dest.mkdirs()
-        var copied = 0
-        for (p in perfs) {
-            val open = photos["p${p.id}.jpg"] ?: continue
-            runCatching { open()?.use { ins -> File(dest, "p${p.id}.jpg").outputStream().use { ins.copyTo(it) } }; copied++ }
+        val failedN = java.util.concurrent.atomic.AtomicInteger()
+        val copiedN = java.util.concurrent.atomic.AtomicInteger()
+        val gate = Semaphore(8)
+        // Each picture is written under a temporary name first, so a dropped connection never leaves a half-written one.
+        suspend fun copyAll(items: List<Pair<String, () -> InputStream?>>, dir: File, count: Boolean) {
+            kotlinx.coroutines.coroutineScope {
+                items.filter { (name, _) -> !(skipExisting && File(dir, name).let { it.exists() && it.length() > 0 }) }.map { (name, open) ->
+                    async {
+                        gate.withPermit {
+                            val tmp = File(dir, "$name.part")
+                            val ok = runCatching {
+                                (open() ?: error("can't open")).use { ins -> tmp.outputStream().use { ins.copyTo(it) } }
+                                if (tmp.length() == 0L) { tmp.delete(); true } else File(dir, name).let { if (it.exists()) it.delete(); tmp.renameTo(it) }
+                            }.getOrDefault(false)
+                            if (ok) { if (count) copiedN.incrementAndGet() } else { tmp.delete(); failedN.incrementAndGet() }
+                        }
+                    }
+                }.awaitAll()
+            }
         }
+
+        // photos first; old pictures are only removed after every new one arrived
+        val dest = File(ctx.filesDir, "stash/performers")
+        dest.mkdirs()
+        copyAll(perfs.mapNotNull { p -> photos["p${p.id}.jpg"]?.let { "p${p.id}.jpg" to it } }, dest, true)
+        val copied = copiedN.get()
 
         // scene covers made by Stash
         val cdest = File(ctx.filesDir, "stash/scenes")
-        if (!merge) cdest.deleteRecursively()
         cdest.mkdirs()
-        for (s in scenes) {
-            val open = covers["s${s.id}.jpg"] ?: continue
-            runCatching { open()?.use { ins -> File(cdest, "s${s.id}.jpg").outputStream().use { ins.copyTo(it) } } }
+        copyAll(scenes.mapNotNull { s -> covers["s${s.id}.jpg"]?.let { "s${s.id}.jpg" to it } }, cdest, false)
+        if (!merge && failedN.get() == 0) {
+            val keepP = perfs.map { "p${it.id}.jpg" }.toSet(); dest.listFiles()?.forEach { if (it.name !in keepP) it.delete() }
+            val keepC = scenes.map { "s${it.id}.jpg" }.toSet(); cdest.listFiles()?.forEach { if (it.name !in keepC) it.delete() }
         }
 
         val dao = db.dao()
@@ -181,6 +217,8 @@ object StashImport {
             else { dao.clearStashLinks(); dao.clearStashScenes(); dao.clearStashPerformers() }
             dao.insertStashScenes(scenes); dao.insertStashPerformers(perfs); dao.insertStashLinks(links)
         }
+        // pictures that couldn't be copied: the data is saved, but the import is reported as unfinished so the next check tries again
+        if (failedN.get() > 0) throw java.io.IOException("${failedN.get()} pictures couldn't be copied; they will be tried again next time")
         Result(scenes.size, perfs.size, copied)
     }
 

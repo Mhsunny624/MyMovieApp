@@ -1,0 +1,8 @@
+com.google.android.play.games
+com.google.android.apps.tv.dreamx
+com.google.android.backdrop
+com.google.android.feedback
+com.android.tv.feedbackconsent
+com.google.android.syncadapters.calendar
+com.google.android.tv.remotecontrol.logging
+com.google.android.videos

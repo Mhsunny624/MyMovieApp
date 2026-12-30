@@ -207,7 +207,7 @@ fun SyncToTvDialog(vm: LibraryViewModel, pull: Boolean = false, onClose: () -> U
                         if (running) {
                             val sub = p.optDouble("sub", 0.0).toFloat()
                             LinearProgressIndicator(progress = { ((d + sub) / total).coerceIn(0.02f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
-                            Text("${p.optString("label")}  ($d of $total)", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("${p.optString("label")}  ($d of $total) · ${(((d + sub) / total).coerceIn(0f, 1f) * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.bodySmall)
                             p.optString("detail").takeIf { it.isNotBlank() }?.let { Text(it, color = Muted, style = MaterialTheme.typography.bodySmall) }
                             Text("Big playlists take a few minutes. You can close this and keep using the app.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         } else {

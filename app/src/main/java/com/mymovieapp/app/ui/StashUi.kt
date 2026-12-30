@@ -98,7 +98,7 @@ private fun PerformerCard(p: PerformerEntry, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.fillMaxWidth(0.86f).aspectRatio(1f).clip(CircleShape).background(CardBg), contentAlignment = Alignment.Center) {
-            if (photo != null) AsyncImage(model = photo, contentDescription = p.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (photo != null) AsyncImage(model = photo, contentDescription = p.name, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
             else Text(
                 if (p.id == 0) "?" else p.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
                 color = Muted, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold
@@ -195,20 +195,38 @@ fun StashSettingsScreen(vm: LibraryViewModel, nav: NavController) {
     val pickDrive = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) vm.addStashDrive(u) }
     val drives by vm.stashDriveList.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    val serverUrl by vm.stashServerUrl.collectAsStateWithLifecycle()
+    var urlText by rememberSaveable(serverUrl) { mutableStateOf(serverUrl.orEmpty()) }
+    var keyText by rememberSaveable { mutableStateOf("") }
     SettingsPage("Stash", nav) {
         Text(
             if (stats.first == 0) "Nothing imported yet."
             else "${stats.first} scenes and ${stats.second} performers imported. ${stats.third} videos on your open sources match.",
             style = MaterialTheme.typography.bodyLarge
         )
+        Text("Stash server", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(
-            "On the PC, sync your drive in Stash, then open the drive's MyMovieApp_stash folder and double-click \"Export Stash to this drive.bat\". It writes the performers and covers onto the drive. " +
-                "When the drive is attached here and scanned, the app reads them by itself. " +
-                "Videos are matched to Stash by file name and size, so only videos that are in Stash show up under Performers. " +
-                "A locked source stays hidden here too.",
+            "Connect straight to Stash on your PC (same Wi-Fi). The app reads the performers, photos and covers from it by itself each time it opens, " +
+                "so no export is needed. If you leave the port out, 9999 is used. The API key is in Stash under Settings → Security.",
             color = Muted, style = MaterialTheme.typography.bodySmall
         )
-        Text("Drives", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        AppTextField(urlText, { urlText = it }, label = { Text("Address, e.g. http://192.168.0.184:9999") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        PasswordField(keyText, { keyText = it }, label = { Text(if (serverUrl != null) "API key (blank = keep the saved one)" else "API key (blank if Stash has no password)") }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = { vm.saveStashServer(urlText, keyText); keyText = "" }, enabled = urlText.isNotBlank(), modifier = Modifier.fillMaxWidth().focusHighlight()) {
+            Text(if (serverUrl == null) "Connect and sync" else "Save and sync")
+        }
+        if (serverUrl != null) {
+            OutlinedButton(onClick = { vm.syncStashNow() }, modifier = Modifier.fillMaxWidth().focusHighlight()) { Text("Sync now") }
+            TextButton(onClick = { vm.disconnectStashServer() }, modifier = Modifier.focusHighlight()) { Text("Disconnect") }
+        }
+        msg?.let { Text(it, color = Accent, style = MaterialTheme.typography.bodyMedium) }
+
+        Text("Offline: export drives", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "No server? On the PC, open the drive's MyMovieApp_stash folder and double-click \"Export Stash to this drive.bat\". When the drive is attached here and scanned, the app reads it by itself. " +
+                "Videos are matched to Stash by file name and size, so only videos that are in Stash show up under Performers. A locked source stays hidden here too.",
+            color = Muted, style = MaterialTheme.typography.bodySmall
+        )
         Text(
             "Library folders you added with the folder picker are checked automatically. For a USB drive added another way, link the drive here: choose the drive's top folder once.",
             color = Muted, style = MaterialTheme.typography.bodySmall
@@ -221,7 +239,6 @@ fun StashSettingsScreen(vm: LibraryViewModel, nav: NavController) {
         }
         OutlinedButton(onClick = { pickDrive.launch(null) }, modifier = Modifier.fillMaxWidth().focusHighlight()) { Text("Link a drive…") }
         Button(onClick = { vm.checkStashDrives() }, modifier = Modifier.fillMaxWidth().focusHighlight()) { Text("Check drives now") }
-        msg?.let { Text(it, color = Accent, style = MaterialTheme.typography.bodyMedium) }
         if (stats.first > 0) ConfirmButton("Remove Stash data", "Remove the imported Stash data and photos from this device? Your videos are not touched.") { vm.clearStash() }
     }
 }

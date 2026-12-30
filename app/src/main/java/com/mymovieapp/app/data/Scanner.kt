@@ -48,7 +48,8 @@ class Scanner(private val ctx: Context, private val dao: LibraryDao) {
                 DocumentsContract.Document.COLUMN_SIZE,
                 DocumentsContract.Document.COLUMN_LAST_MODIFIED
             )
-            ctx.contentResolver.query(children, cols, null, null, null)?.use { c ->
+            (ctx.contentResolver.query(children, cols, null, null, null) ?: throw IOException("Can't read this folder (is the drive connected?)")).use { c ->
+
                 while (c.moveToNext()) {
                     val id = c.getString(0)
                     val name = c.getString(1) ?: continue
@@ -76,7 +77,7 @@ class Scanner(private val ctx: Context, private val dao: LibraryDao) {
             MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.SIZE,
             MediaStore.Video.Media.DATE_MODIFIED, pathCol
         )
-        ctx.contentResolver.query(collection, cols, null, null, null)?.use { c ->
+        (ctx.contentResolver.query(collection, cols, null, null, null) ?: throw IOException("Can't read this storage (is the drive connected?)")).use { c ->
             while (c.moveToNext()) {
                 val name = c.getString(1) ?: continue
                 val raw = c.getString(4).orEmpty()
@@ -95,12 +96,13 @@ class Scanner(private val ctx: Context, private val dao: LibraryDao) {
         val (host, shareName, baseRel) = Smb.split(root)
         val share = Smb.share(host, shareName)
         fun rec(rel: String, path: List<String>) {
-            for (info in share.list(rel)) {
+            val listing = try { share.list(rel) } catch (e: Exception) { if (rel == baseRel) throw e else emptyList() }
+            for (info in listing) {
                 val name = info.fileName
                 if (name == "." || name == "..") continue
                 val childRel = if (rel.isEmpty()) name else "$rel\\$name"
                 if (EnumWithValue.EnumUtils.isSet(info.fileAttributes, FileAttributes.FILE_ATTRIBUTE_DIRECTORY)) {
-                    if (!name.startsWith(".") && !name.startsWith("$")) rec(childRel, listOf(name) + path)
+                    if (!name.startsWith(".") && !name.startsWith("$") && !name.equals("System Volume Information", true)) rec(childRel, listOf(name) + path)
                 } else {
                     val ext = name.substringAfterLast('.', "").lowercase()
                     val uri = Smb.uri(host, shareName, childRel).toString()
@@ -149,7 +151,13 @@ class Scanner(private val ctx: Context, private val dao: LibraryDao) {
 
     /** If listing fails, an exception is thrown BEFORE anything is deleted, so an offline NAS never empties the library. */
     suspend fun scan(folder: LibraryFolder) = withContext(Dispatchers.IO) {
-        val videos = ArrayList<Entry>()
+        // While "Sync to TV" is loading this folder, tell it how far the listing has got.
+        val videos = object : ArrayList<Entry>() {
+            override fun add(element: Entry): Boolean {
+                if (SyncProgress.running && size % 25 == 0) SyncProgress.detail = "Listing files… $size videos found"
+                return super.add(element)
+            }
+        }
         val subs = HashMap<String, String>()
         val u = Uri.parse(folder.uri)
         when (u.scheme) {
@@ -160,10 +168,13 @@ class Scanner(private val ctx: Context, private val dao: LibraryDao) {
         }
 
         val existing = dao.videoSubsInFolder(folder.uri).associateBy { it.uri }
+        // Nothing found where videos used to be: the drive is most likely unplugged or unreadable, so keep the library as it is.
+        if (videos.isEmpty() && existing.isNotEmpty()) throw IOException("No videos found there (is the drive connected?)")
         val seen = HashSet<String>()
         val now = System.currentTimeMillis()
-        for (e in videos) {
+        for ((idx, e) in videos.withIndex()) {
             seen += e.uri
+            if (SyncProgress.running && idx % 40 == 0) { SyncProgress.sub = idx.toFloat() / videos.size; SyncProgress.detail = "Adding videos… $idx of ${videos.size}" }
             // the folder inside the source: the walk lists nearest folder first and (except for device storage) the source itself last
             val rel = (if (u.scheme == "media") e.folders.reversed() else e.folders.dropLast(1).reversed()).joinToString("/").ifEmpty { null }
             val old = existing[e.uri]

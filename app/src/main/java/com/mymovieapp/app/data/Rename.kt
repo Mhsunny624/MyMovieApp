@@ -83,7 +83,7 @@ object FileRenamer {
         val newRel = if (parent.isEmpty()) newName else "$parent\\$newName"
         fun attempt() {
             val share = Smb.share(h, s)
-            if (share.fileExists(newRel)) throw IOException("A file named \"$newName\" already exists in that folder.")
+            if (!newRel.equals(rel, ignoreCase = true) && share.fileExists(newRel)) throw IOException("A file named \"$newName\" already exists in that folder.")
             share.openFile(
                 rel, EnumSet.of(AccessMask.DELETE), null,
                 SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null

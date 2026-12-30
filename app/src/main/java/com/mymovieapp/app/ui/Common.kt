@@ -162,6 +162,17 @@ fun PosterCard(item: LibraryItem, onClick: () -> Unit, modifier: Modifier = Modi
                 ) { Icon(Icons.Filled.Check, null, tint = Accent, modifier = Modifier.size(14.dp)) }
             }
             if (!item.title.isSeries) DurationBadge(item.durationMs, Modifier.align(Alignment.BottomEnd).padding(6.dp))
+            if (!item.watched && item.progress == 0f && System.currentTimeMillis() - item.title.addedAt < 7L * 24 * 3600 * 1000) {
+                Box(
+                    Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Accent).padding(horizontal = 6.dp, vertical = 2.dp)
+                ) { Text("NEW", color = Color.Black, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+            }
+            if (item.progress > 0f && !item.watched) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp)
+                        .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp)).background(Color(0x99000000))
+                ) { Box(Modifier.fillMaxWidth(item.progress.coerceIn(0f, 1f)).height(4.dp).background(Accent)) }
+            }
         }
         Spacer(Modifier.height(6.dp))
         Text(item.title.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
@@ -272,12 +283,36 @@ fun DeleteFileDialog(vm: LibraryViewModel, videoId: Long, name: String, onDone: 
 /** Every popup dialog is at least this wide, so they don't jump between narrow and wide. */
 fun Modifier.dialogWidth(): Modifier = this.widthIn(min = 340.dp)
 
+/** The icon shown on the Settings home for each page. */
+fun settingsIcon(route: String): ImageVector? = when (route) {
+    "settings/libraries" -> Icons.Filled.VideoLibrary
+    "settings/scan" -> Icons.Filled.Search
+    "settings/stash" -> Icons.Filled.Face
+    "settings/storage" -> Icons.Filled.Storage
+    "settings/playback" -> Icons.Filled.PlayArrow
+    "settings/subtitles" -> Icons.Filled.Subtitles
+    "settings/livetv" -> Icons.Filled.LiveTv
+    else -> null
+}
+
+
 @Composable
-fun SettingsRow(title: String, subtitle: String, onClick: () -> Unit) {
+fun SettingsRow(title: String, subtitle: String, onClick: () -> Unit) = SettingsRow(title, subtitle, null, onClick)
+
+@Composable
+fun SettingsRow(title: String, subtitle: String, icon: ImageVector?, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().focusHighlight(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (icon != null) {
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp)) }
+            Spacer(Modifier.width(14.dp))
+        }
+
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)

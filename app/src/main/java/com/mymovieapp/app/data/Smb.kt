@@ -99,34 +99,47 @@ object Smb {
     fun put(c: SmbCreds) { creds[c.host.lowercase()] = c }
     fun credsFor(host: String): SmbCreds? = creds[host.lowercase()]
 
+    private val conns = HashMap<String, com.hierynomus.smbj.connection.Connection>()
+    private val connectLocks = ConcurrentHashMap<String, Any>()
+
     @Synchronized
+    private fun live(key: String): DiskShare? = shares[key]?.takeIf { it.isConnected }
+
+    /** Closes the share AND its connection, so reconnecting never leaves an old connection open. */
+    @Synchronized
+    private fun drop(key: String) {
+        try { shares.remove(key)?.close() } catch (_: Exception) {}
+        try { conns.remove(key)?.close(true) } catch (_: Exception) {}
+    }
+
+    /** Only one connect per share at a time, and an unreachable PC no longer blocks the other shares. */
     fun share(host: String, name: String): DiskShare {
         val c = credsFor(host) ?: throw IOException("No login saved for $host")
         val key = "${host.lowercase()}|$name"
-        shares[key]?.let { if (it.isConnected) return it }
-        try { shares.remove(key)?.close() } catch (_: Exception) {}
-        val conn = client.connect(host)
-        try {
-            val auth = if (c.user.isBlank()) AuthenticationContext.guest()
-            else AuthenticationContext(c.user, c.pass.toCharArray(), c.domain)
-            val session = conn.authenticate(auth)
-            conn.negotiatedProtocol.let {
-                android.util.Log.d("SmbSpeed", "connected: dialect=${it.dialect} maxRead=${it.maxReadSize} maxTransact=${it.maxTransactSize}")
+        live(key)?.let { return it }
+        synchronized(connectLocks.getOrPut(key) { Any() }) {
+            live(key)?.let { return it }
+            drop(key)
+            val conn = client.connect(host)
+            try {
+                val auth = if (c.user.isBlank()) AuthenticationContext.guest()
+                else AuthenticationContext(c.user, c.pass.toCharArray(), c.domain)
+                val session = conn.authenticate(auth)
+                conn.negotiatedProtocol.let {
+                    android.util.Log.d("SmbSpeed", "connected: dialect=${it.dialect} maxRead=${it.maxReadSize} maxTransact=${it.maxTransactSize}")
+                }
+                val s = session.connectShare(name) as? DiskShare ?: throw IOException("$name is not a file share")
+                synchronized(this) { shares[key] = s; conns[key] = conn }
+                return s
+            } catch (t: Throwable) {
+                // a failed login must not leave a half-open connection that the next try would reuse
+                try { conn.close(true) } catch (_: Exception) {}
+                throw t
             }
-            val s = session.connectShare(name) as? DiskShare ?: throw IOException("$name is not a file share")
-            shares[key] = s
-            return s
-        } catch (t: Throwable) {
-            // a failed login must not leave a half-open connection that the next try would reuse
-            try { conn.close(true) } catch (_: Exception) {}
-            throw t
         }
     }
 
-    @Synchronized
-    fun invalidate(host: String, name: String) {
-        shares.remove("${host.lowercase()}|$name")?.let { try { it.close() } catch (_: Exception) {} }
-    }
+    fun invalidate(host: String, name: String) { drop("${host.lowercase()}|$name") }
 
     fun uri(host: String, share: String, rel: String): Uri {
         val b = Uri.Builder().scheme("smb").authority(host).appendPath(share)
