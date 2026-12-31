@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.CheckCircle
@@ -68,17 +72,22 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
         val ep = if (t.isSeries) " S${v.season ?: 0}E${v.episode ?: 0}" else ""
         if (p != null && !p.isWatched() && p.positionMs > 5000) "Resume$ep · ${fmtTime(p.positionMs)}" else "Play$ep"
     } ?: "No files"
+    val runMin = if (!t.isSeries) videos.firstOrNull()?.durationMs?.takeIf { it > 0 }?.let { (it / 60000).toInt() } else null
     val meta = listOfNotNull(
         t.year?.toString(),
         if (t.isSeries) "${videos.size} episodes" else null,
-        t.rating?.let { "★ %.1f".format(it) }
+        runMin?.let { if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min" },
+        t.rating?.let { "★ %.1f".format(it) },
+        com.mymovieapp.app.data.qualityBadge(videos.map { it.fileName })
     ).joinToString(" · ")
+    val tint = rememberPosterColor(t.posterUrl ?: t.backdropUrl)
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f).background(CardBg)) {
                 val bg = t.backdropUrl ?: t.posterUrl
-                if (bg != null) AsyncImage(model = bg, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (bg != null) AsyncImage(model = bg, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { translationY = if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset * 0.4f else 0f })
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Bg))))
                 IconButton(onClick = { nav.popBackStack() }, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
@@ -101,6 +110,7 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
                 Button(
                     onClick = { resume?.let { nav.navigate("player/file/${it.id}") } },
                     enabled = resume != null, shape = RoundedCornerShape(16.dp),
+                    colors = if (tint != null) ButtonDefaults.buttonColors(containerColor = tint, contentColor = if (tint.luminance() > 0.5f) Color.Black else Color.White) else ButtonDefaults.buttonColors(),
                     modifier = Modifier.weight(1f).height(52.dp)
                 ) {
                     Icon(Icons.Filled.PlayArrow, null)
@@ -130,6 +140,43 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
                     IconButton(onClick = { renameId = videos[0].id }) { Icon(Icons.Filled.DriveFileRenameOutline, "Rename file") }
                 }
 
+            }
+        }
+        item {
+            var tagDialog by remember { mutableStateOf(false) }
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Your rating", color = Muted, modifier = Modifier.padding(end = 10.dp))
+                    (1..5).forEach { n ->
+                        IconButton(onClick = { vm.setMyRating(t.id, if (t.myRating == n) 0 else n) }, modifier = Modifier.size(36.dp)) {
+                            Icon(if (n <= t.myRating) Icons.Filled.Star else Icons.Filled.StarBorder, "$n stars", tint = if (n <= t.myRating) (tint ?: Accent) else Muted)
+                        }
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    t.tags.split(",").filter { it.isNotBlank() }.forEach { tag ->
+                        FilterChip(selected = true, onClick = { vm.setTags(t.id, t.tags.split(",").filter { it != tag }) }, label = { Text(tag) })
+                    }
+                    AssistChip(onClick = { tagDialog = true }, label = { Text("+ Tag") })
+                }
+            }
+            if (tagDialog) {
+                var text by remember { mutableStateOf("") }
+                val known = remember { vm.shelf.value.items.flatMap { it.title.tags.split(",") }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(8) }
+                AlertDialog(
+                    onDismissRequest = { tagDialog = false },
+                    title = { Text("Add a tag") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(text, { text = it }, singleLine = true, placeholder = { Text("Weekend, Date night…") })
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                known.forEach { k -> AssistChip(onClick = { text = k }, label = { Text(k) }) }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { vm.setTags(t.id, t.tags.split(",") + text); tagDialog = false }) { Text("Add") } },
+                    dismissButton = { TextButton(onClick = { tagDialog = false }) { Text("Cancel") } }
+                )
             }
         }
         t.overview?.let { o -> item { Text(o, modifier = Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyLarge) } }

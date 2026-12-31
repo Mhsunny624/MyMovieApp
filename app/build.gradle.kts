@@ -101,6 +101,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.tvprovider:tvprovider:1.0.0")
+    implementation("androidx.palette:palette-ktx:1.0.0")
 
     // Room
     implementation("androidx.room:room-runtime:2.6.1")

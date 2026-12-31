@@ -175,6 +175,11 @@ fun PosterCard(item: LibraryItem, onClick: () -> Unit, modifier: Modifier = Modi
                     Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(Accent).padding(horizontal = 6.dp, vertical = 2.dp)
                 ) { Text("NEW", color = Color.Black, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
             }
+            item.badge?.let { b ->
+                Box(
+                    Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xCC000000)).padding(horizontal = 5.dp, vertical = 1.dp)
+                ) { Text(b, color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+            }
             if (item.progress > 0f && !item.watched) {
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp)

@@ -206,8 +206,19 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     }
     val favRow = remember(all) { all.filter { it.title.favorite }.sortedBy { it.title.name.lowercase() }.take(30) }
     val showFav = homeOn && favRow.isNotEmpty()
+    val tonight = remember(all) {
+        val seed = java.util.Calendar.getInstance().let { it.get(java.util.Calendar.YEAR) * 400 + it.get(java.util.Calendar.DAY_OF_YEAR) }
+        all.filter { !it.watched && it.progress == 0f && !it.nextUp }.sortedByDescending { it.title.rating ?: 0.0 }.take(40)
+            .shuffled(kotlin.random.Random(seed)).take(10)
+    }
+    val showTonight = homeOn && tonight.size >= 6
+    val tagRows = remember(all) {
+        all.flatMap { i -> i.title.tags.split(",").filter { it.isNotBlank() }.map { it to i } }
+            .groupBy({ it.first }, { it.second }).entries.sortedByDescending { it.value.size }.take(3)
+            .map { it.key to it.value.sortedBy { x -> x.title.name.lowercase() }.take(30) }
+    }
     val showRecent = homeOn && recentRow.size >= 4 && all.size > 20
-    val headerCount = if (!homeOn) 0 else (if (heroItem != null) 1 else 0) + (if (contRow.isNotEmpty()) 2 else 0) + (if (showRecent) 2 else 0) + (if (showFav) 2 else 0) + 1
+    val headerCount = if (!homeOn) 0 else (if (heroItem != null) 1 else 0) + (if (contRow.isNotEmpty()) 2 else 0) + (if (showRecent) 2 else 0) + (if (showFav) 2 else 0) + (if (showTonight) 2 else 0) + (if (homeOn) tagRows.size * 2 else 0) + 1
 
 
 
@@ -340,6 +351,22 @@ trailingIcon = {
                             item(key = "favR", span = { GridItemSpan(maxLineSpan) }) {
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     rowItems(favRow, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(if (tv) 120.dp else 100.dp)) }
+                                }
+                            }
+                        }
+                        if (showTonight) {
+                            item(key = "tonH", span = { GridItemSpan(maxLineSpan) }) { HomeSectionTitle("Tonight's pick") }
+                            item(key = "tonR", span = { GridItemSpan(maxLineSpan) }) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    rowItems(tonight, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(if (tv) 120.dp else 100.dp)) }
+                                }
+                            }
+                        }
+                        if (homeOn) tagRows.forEach { (tag, rowList) ->
+                            item(key = "tagH$tag", span = { GridItemSpan(maxLineSpan) }) { HomeSectionTitle(tag) }
+                            item(key = "tagR$tag", span = { GridItemSpan(maxLineSpan) }) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    rowItems(rowList, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(if (tv) 120.dp else 100.dp)) }
                                 }
                             }
                         }

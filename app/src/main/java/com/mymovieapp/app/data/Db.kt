@@ -25,7 +25,9 @@ data class Title(
     val matched: Boolean = false,
     val hidden: Boolean = false,
     val addedAt: Long,
-    val favorite: Boolean = false
+    val favorite: Boolean = false,
+    val myRating: Int = 0,
+    val tags: String = ""
 )
 
 val Title.isSeries: Boolean get() = kind == "series"
@@ -135,6 +137,8 @@ interface LibraryDao {
     @Update suspend fun updateTitle(t: Title)
     @Query("SELECT * FROM titles WHERE favorite = 1") suspend fun favTitles(): List<Title>
     @Query("UPDATE titles SET favorite = 1 WHERE name = :n AND year IS :y") suspend fun favByKey(n: String, y: Int?): Int
+    @Query("UPDATE titles SET myRating = :r WHERE id = :id") suspend fun setMyRating(id: Long, r: Int)
+    @Query("UPDATE titles SET tags = :t WHERE id = :id") suspend fun setTags(id: Long, t: String)
     @Query("UPDATE titles SET favorite = :f WHERE id = :id") suspend fun setFavorite(id: Long, f: Boolean)
     @Query("UPDATE titles SET hidden = :h WHERE id = :id") suspend fun setHidden(id: Long, h: Boolean)
     @Query("DELETE FROM titles WHERE id NOT IN (SELECT DISTINCT titleId FROM videos)") suspend fun deleteOrphanTitles()
@@ -288,7 +292,7 @@ interface LibraryDao {
 @Database(
     entities = [LibraryFolder::class, Title::class, Video::class, Progress::class, Channel::class, SmbServer::class, Playlist::class,
         StashScene::class, StashPerformer::class, StashLink::class, Program::class],
-    version = 9,
+    version = 10,
     exportSchema = false
 )
 abstract class AppDb : RoomDatabase() {
@@ -298,7 +302,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "library.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .build().also { inst = it }
         }
     }
@@ -319,6 +323,12 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("ALTER TABLE `channels` ADD COLUMN `lastPlayed` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `channels` ADD COLUMN `tvgId` TEXT")
         db.execSQL("CREATE TABLE IF NOT EXISTS `playlists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, `groupList` TEXT NOT NULL)")
+    }
+}
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `titles` ADD COLUMN `myRating` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `titles` ADD COLUMN `tags` TEXT NOT NULL DEFAULT ''")
     }
 }
 val MIGRATION_8_9 = object : Migration(8, 9) {

@@ -24,7 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 /** Value of the source filter that means "videos picked one by one, not from a folder". */
 const val LOOSE_SOURCE = "\u0000loose"
-data class LibraryItem(val title: Title, val files: Int, val watched: Boolean, val videoId: Long = 0, val videoUri: String? = null, val durationMs: Long = 0, val progress: Float = 0f, val lastWatched: Long = 0, val nextUp: Boolean = false)
+data class LibraryItem(val title: Title, val files: Int, val watched: Boolean, val videoId: Long = 0, val videoUri: String? = null, val durationMs: Long = 0, val progress: Float = 0f, val lastWatched: Long = 0, val nextUp: Boolean = false, val badge: String? = null)
 data class Shelf(val items: List<LibraryItem> = emptyList())
 data class PlaylistDraft(val name: String, val url: String, val channels: List<Channel>, val groups: List<Pair<String, Int>>)
 /** mode: 0 all, 1 favourites, 2 recent, 3 one group */
@@ -67,7 +67,7 @@ private fun buildShelf(titles: List<Title>, allVideos: List<Video>, prog: List<P
         }
         LibraryItem(
             t, vs.size, vs.all { pm[it.uri]?.isWatched() == true }, target.id, target.uri, target.durationMs,
-            progress = inProg?.let { it.positionMs.toFloat() / it.durationMs } ?: 0f, lastWatched = lw, nextUp = nextUp
+            progress = inProg?.let { it.positionMs.toFloat() / it.durationMs } ?: 0f, lastWatched = lw, nextUp = nextUp, badge = com.mymovieapp.app.data.qualityBadge(vs.map { it.fileName })
         )
     }
 
@@ -328,6 +328,8 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     val draftError = MutableStateFlow<String?>(null)
 
     fun title(id: Long) = dao.title(id)
+    fun setMyRating(id: Long, r: Int) { viewModelScope.launch { dao.setMyRating(id, r) } }
+    fun setTags(id: Long, tags: List<String>) { viewModelScope.launch { dao.setTags(id, tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(",")) } }
     fun toggleFavorite(id: Long, on: Boolean) { viewModelScope.launch { dao.setFavorite(id, on) } }
     fun videos(id: Long) = dao.videosOf(id)
 
