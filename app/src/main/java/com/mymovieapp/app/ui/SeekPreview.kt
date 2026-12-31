@@ -58,9 +58,14 @@ class SeekFrames(private val ctx: Context, private val uri: String) {
                 }
                 val m = r!!
                 val t = ms * 1000
-                val bmp = if (android.os.Build.VERSION.SDK_INT >= 27)
-                    m.getScaledFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180)
-                else m.getFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                var bmp = if (android.os.Build.VERSION.SDK_INT >= 27)
+                    try { m.getScaledFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180) } catch (_: Throwable) { null }
+                else null
+                if (bmp == null) {
+                    bmp = m.getFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { f ->
+                        if (f.width > 320) Bitmap.createScaledBitmap(f, 320, (f.height * 320f / f.width).toInt().coerceAtLeast(1), true) else f
+                    }
+                }
                 if (bmp != null) cache[key] = bmp
                 bmp
             } catch (e: Throwable) {

@@ -559,6 +559,11 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
             media.addOption(":network-caching=${bufferSec * 1000}")
             media.addOption(":live-caching=${bufferSec * 1000}")
         }
+        // The player-wide setting buffers 2 s before a file starts; local files don't need that, so start almost at once.
+        if (type != "channel") {
+            if (src.scheme.equals("content", true) || src.scheme.equals("file", true) || src.scheme.isNullOrEmpty()) media.addOption(":file-caching=200")
+            else if (src.scheme.equals("smb", true) || src.scheme.equals("ftp", true)) media.addOption(":network-caching=1200")
+        }
         val web = src.scheme.equals("http", true) || src.scheme.equals("https", true)
         if (web) {
             val ua = headers["User-Agent"] ?: headers["user-agent"]
