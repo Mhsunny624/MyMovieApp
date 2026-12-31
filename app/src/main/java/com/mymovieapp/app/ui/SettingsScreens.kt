@@ -133,7 +133,7 @@ fun SettingsScreen(vm: LibraryViewModel, nav: NavController) {
             )
             Card(colors = CardDefaults.cardColors(containerColor = CardBg, contentColor = Color.White), shape = RoundedCornerShape(16.dp)) {
                 SettingsRow("Check for updates", "Version ${com.mymovieapp.app.data.Updater.current(appCtx).name}", Icons.Filled.SystemUpdate) { updateOpen = true }
-                SettingsRow("Appearance", "Accent colour and true black", Icons.Filled.Palette) { themeOpen = true }
+                SettingsRow("Appearance", "Accent colour and true black", Icons.Filled.Star) { themeOpen = true }
             }
             if (themeOpen) AppearanceDialog { themeOpen = false }
             if (updateOpen) UpdateDialog { updateOpen = false }
