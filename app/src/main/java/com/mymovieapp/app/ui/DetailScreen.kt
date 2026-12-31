@@ -101,6 +101,9 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
                     Spacer(Modifier.width(6.dp))
                     Text(label, fontWeight = FontWeight.Bold)
                 }
+                IconButton(onClick = { vm.toggleFavorite(t.id, !t.favorite) }) {
+                    Icon(if (t.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "My list", tint = if (t.favorite) Accent else Color.White)
+                }
                 IconButton(onClick = { matchOpen = true }) { Icon(Icons.Filled.Edit, "Fix match") }
                 if (!t.isSeries && videos.size == 1) {
                     IconButton(onClick = { renameId = videos[0].id }) { Icon(Icons.Filled.DriveFileRenameOutline, "Rename file") }

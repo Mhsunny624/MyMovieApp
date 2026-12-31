@@ -24,7 +24,8 @@ data class Title(
     val rating: Double? = null,
     val matched: Boolean = false,
     val hidden: Boolean = false,
-    val addedAt: Long
+    val addedAt: Long,
+    val favorite: Boolean = false
 )
 
 val Title.isSeries: Boolean get() = kind == "series"
@@ -123,6 +124,7 @@ interface LibraryDao {
     @Query("SELECT * FROM titles WHERE titleKey = :key LIMIT 1") suspend fun titleByKey(key: String): Title?
     @Insert suspend fun insertTitle(t: Title): Long
     @Update suspend fun updateTitle(t: Title)
+    @Query("UPDATE titles SET favorite = :f WHERE id = :id") suspend fun setFavorite(id: Long, f: Boolean)
     @Query("UPDATE titles SET hidden = :h WHERE id = :id") suspend fun setHidden(id: Long, h: Boolean)
     @Query("DELETE FROM titles WHERE id NOT IN (SELECT DISTINCT titleId FROM videos)") suspend fun deleteOrphanTitles()
     @Query("SELECT COUNT(*) FROM titles") fun countTitles(): Flow<Int>
@@ -270,7 +272,7 @@ interface LibraryDao {
 @Database(
     entities = [LibraryFolder::class, Title::class, Video::class, Progress::class, Channel::class, SmbServer::class, Playlist::class,
         StashScene::class, StashPerformer::class, StashLink::class],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class AppDb : RoomDatabase() {
@@ -280,7 +282,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "library.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .build().also { inst = it }
         }
     }
@@ -301,6 +303,11 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("ALTER TABLE `channels` ADD COLUMN `lastPlayed` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `channels` ADD COLUMN `tvgId` TEXT")
         db.execSQL("CREATE TABLE IF NOT EXISTS `playlists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, `groupList` TEXT NOT NULL)")
+    }
+}
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `titles` ADD COLUMN `favorite` INTEGER NOT NULL DEFAULT 0")
     }
 }
 val MIGRATION_6_7 = object : Migration(6, 7) {

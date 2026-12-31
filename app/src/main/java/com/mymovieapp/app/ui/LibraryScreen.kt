@@ -180,8 +180,10 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
         val skip = (contRow.map { it.title.id } + listOfNotNull(heroItem?.title?.id)).toSet()
         all.filter { it.title.id !in skip }.sortedByDescending { it.title.addedAt }.take(15)
     }
+    val favRow = remember(all) { all.filter { it.title.favorite }.sortedBy { it.title.name.lowercase() }.take(30) }
+    val showFav = homeOn && favRow.isNotEmpty()
     val showRecent = homeOn && recentRow.size >= 4 && all.size > 20
-    val headerCount = if (!homeOn) 0 else (if (heroItem != null) 1 else 0) + (if (contRow.isNotEmpty()) 2 else 0) + (if (showRecent) 2 else 0) + 1
+    val headerCount = if (!homeOn) 0 else (if (heroItem != null) 1 else 0) + (if (contRow.isNotEmpty()) 2 else 0) + (if (showRecent) 2 else 0) + (if (showFav) 2 else 0) + 1
 
 
 
@@ -246,7 +248,14 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
             FolderChip(vm)
         }
         thumbMsg?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 20.dp)) }
-        if (list.isEmpty()) {
+        if (all.isEmpty() && query.isBlank() && shelf.items.isEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Welcome to MyMovieApp", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                Text("Start by adding a folder of videos, or a network share. Posters appear once you add a free TMDB key.", color = Muted)
+                androidx.compose.material3.Button(onClick = { nav.navigate("settings/libraries") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().focusHighlight(RoundedCornerShape(16.dp))) { Text("Add videos") }
+                androidx.compose.material3.OutlinedButton(onClick = { nav.navigate("settings/livetv") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().focusHighlight(RoundedCornerShape(16.dp))) { Text("Add Live TV playlist") }
+            }
+        } else if (list.isEmpty()) {
             Text(
                 if (all.isEmpty()) "No ${if (wantSeries) "series" else "films"} yet. Add a folder in Settings."
                 else if (query.isNotBlank()) "No matches for \"${query.trim()}\"." else "Nothing matches this filter.",
@@ -269,6 +278,14 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
                             item(key = "contR", span = { GridItemSpan(maxLineSpan) }) {
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     rowItems(contRow, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(if (tv) 120.dp else 100.dp)) }
+                                }
+                            }
+                        }
+                        if (showFav) {
+                            item(key = "favH", span = { GridItemSpan(maxLineSpan) }) { HomeSectionTitle("My list") }
+                            item(key = "favR", span = { GridItemSpan(maxLineSpan) }) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    rowItems(favRow, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(if (tv) 120.dp else 100.dp)) }
                                 }
                             }
                         }

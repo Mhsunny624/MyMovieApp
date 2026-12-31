@@ -318,6 +318,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     val draftError = MutableStateFlow<String?>(null)
 
     fun title(id: Long) = dao.title(id)
+    fun toggleFavorite(id: Long, on: Boolean) { viewModelScope.launch { dao.setFavorite(id, on) } }
     fun videos(id: Long) = dao.videosOf(id)
 
     // ---------- scanning & matching ----------
