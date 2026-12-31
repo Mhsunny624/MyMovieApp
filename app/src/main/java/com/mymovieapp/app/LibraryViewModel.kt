@@ -1456,6 +1456,41 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
         o
     }
 
+    /** One encrypted file with playlists, shares, logins, progress and My list. The password is needed to open it again. */
+    suspend fun buildBackup(pass: String): ByteArray = withContext(Dispatchers.IO) {
+        val all = setOf("playlists", "shares", "web", "favs", "keys", "locks")
+        val o = org.json.JSONObject().put("kind", "mymovieapp-backup").put("v", 1).put("sync", buildSync(all, false))
+        val pr = org.json.JSONArray()
+        dao.allProgress().first().forEach { pr.put(org.json.JSONObject().put("u", it.uri).put("p", it.positionMs).put("d", it.durationMs).put("t", it.updatedAt)) }
+        o.put("progress", pr)
+        val fav = org.json.JSONArray()
+        dao.favTitles().forEach { fav.put(org.json.JSONObject().put("n", it.name).put("y", it.year ?: org.json.JSONObject.NULL)) }
+        o.put("mylist", fav)
+        com.mymovieapp.app.data.SyncCrypto.encrypt(pass, o.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    /** Returns a one-line summary, or null when the password is wrong or the file isn't a backup. */
+    suspend fun restoreBackup(pass: String, data: ByteArray): String? = withContext(Dispatchers.IO) {
+        val plain = com.mymovieapp.app.data.SyncCrypto.decrypt(pass, data) ?: return@withContext null
+        val o = try { org.json.JSONObject(String(plain, Charsets.UTF_8)) } catch (_: Exception) { return@withContext null }
+        if (o.optString("kind") != "mymovieapp-backup") return@withContext null
+        val pr = o.optJSONArray("progress")
+        var n = 0
+        if (pr != null) for (i in 0 until pr.length()) {
+            val e = pr.getJSONObject(i)
+            val cur = dao.progressOf(e.getString("u"))
+            if (cur == null || cur.updatedAt < e.optLong("t")) { dao.saveProgress(Progress(e.getString("u"), e.optLong("p"), e.optLong("d"), e.optLong("t"))); n++ }
+        }
+        var favs = 0
+        val fl = o.optJSONArray("mylist")
+        if (fl != null) for (i in 0 until fl.length()) {
+            val e = fl.getJSONObject(i)
+            favs += dao.favByKey(e.getString("n"), if (e.isNull("y")) null else e.optInt("y"))
+        }
+        val sum = o.optJSONObject("sync")?.let { applySync(it) } ?: ""
+        "Restored: $n watch positions, $favs in My list. $sum"
+    }
+
     /** TV side: apply what the phone sent. Quick work happens here; downloads and scans carry on in the background. Returns a one-line summary. */
     suspend fun applySync(j: org.json.JSONObject): String {
         // Progress is visible from the first moment, not only once the playlists start loading.

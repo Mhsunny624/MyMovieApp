@@ -124,6 +124,8 @@ interface LibraryDao {
     @Query("SELECT * FROM titles WHERE titleKey = :key LIMIT 1") suspend fun titleByKey(key: String): Title?
     @Insert suspend fun insertTitle(t: Title): Long
     @Update suspend fun updateTitle(t: Title)
+    @Query("SELECT * FROM titles WHERE favorite = 1") suspend fun favTitles(): List<Title>
+    @Query("UPDATE titles SET favorite = 1 WHERE name = :n AND year IS :y") suspend fun favByKey(n: String, y: Int?): Int
     @Query("UPDATE titles SET favorite = :f WHERE id = :id") suspend fun setFavorite(id: Long, f: Boolean)
     @Query("UPDATE titles SET hidden = :h WHERE id = :id") suspend fun setHidden(id: Long, h: Boolean)
     @Query("DELETE FROM titles WHERE id NOT IN (SELECT DISTINCT titleId FROM videos)") suspend fun deleteOrphanTitles()

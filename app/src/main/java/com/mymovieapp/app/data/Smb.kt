@@ -112,6 +112,56 @@ object Smb {
         try { conns.remove(key)?.close(true) } catch (_: Exception) {}
     }
 
+    private val alias = ConcurrentHashMap<String, String>()
+    private val lastFail = ConcurrentHashMap<String, Long>()
+
+    private fun authOf(c: SmbCreds) = if (c.user.isBlank()) AuthenticationContext.guest()
+    else AuthenticationContext(c.user, c.pass.toCharArray(), c.domain)
+
+    private fun open445(h: String, ms: Int): Boolean = try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(h, 445), ms) }; true
+    } catch (_: Exception) { false }
+
+    /**
+     * Checks in a few seconds whether the PC answers (instead of waiting 30 s). If its address changed,
+     * looks for the same PC on this Wi-Fi (same login, same share) and uses the new address from then on.
+     */
+    private fun resolveHost(host: String, c: SmbCreds, share: String): String {
+        val k = host.lowercase()
+        val h0 = alias[k] ?: host
+        if (open445(h0, 4000)) { lastFail.remove(k); return h0 }
+        if (System.currentTimeMillis() - (lastFail[k] ?: 0L) < 20_000) throw IOException("Can't reach $host. Is the PC on and on the same Wi-Fi?")
+        val found = rediscover(c, share, h0)
+        if (found == null) { lastFail[k] = System.currentTimeMillis(); throw IOException("Can't reach $host. Is the PC on and on the same Wi-Fi?") }
+        alias[k] = found
+        lastFail.remove(k)
+        android.util.Log.d("SmbSpeed", "PC moved: $host -> $found")
+        return found
+    }
+
+    private fun rediscover(c: SmbCreds, share: String, skip: String): String? {
+        val ip = CastReceiver.localIp() ?: return null
+        val prefix = ip.substringBeforeLast('.') + "."
+        val pool = Executors.newFixedThreadPool(48)
+        try {
+            val open = (1..254).map { n ->
+                val h = prefix + n
+                pool.submit(Callable { if (h != ip && h != skip && open445(h, 600)) h else null })
+            }.mapNotNull { runCatching { it.get() }.getOrNull() }
+            for (h in open) {
+                try {
+                    val conn = client.connect(h)
+                    try {
+                        val sh = conn.authenticate(authOf(c)).connectShare(share)
+                        sh.close()
+                        return h
+                    } finally { try { conn.close(true) } catch (_: Exception) {} }
+                } catch (_: Throwable) { }
+            }
+        } finally { pool.shutdownNow() }
+        return null
+    }
+
     /** Only one connect per share at a time, and an unreachable PC no longer blocks the other shares. */
     fun share(host: String, name: String): DiskShare {
         val c = credsFor(host) ?: throw IOException("No login saved for $host")
@@ -120,10 +170,9 @@ object Smb {
         synchronized(connectLocks.getOrPut(key) { Any() }) {
             live(key)?.let { return it }
             drop(key)
-            val conn = client.connect(host)
+            val conn = client.connect(resolveHost(host, c, name))
             try {
-                val auth = if (c.user.isBlank()) AuthenticationContext.guest()
-                else AuthenticationContext(c.user, c.pass.toCharArray(), c.domain)
+                val auth = authOf(c)
                 val session = conn.authenticate(auth)
                 conn.negotiatedProtocol.let {
                     android.util.Log.d("SmbSpeed", "connected: dialect=${it.dialect} maxRead=${it.maxReadSize} maxTransact=${it.maxTransactSize}")

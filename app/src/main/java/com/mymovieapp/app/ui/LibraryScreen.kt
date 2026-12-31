@@ -61,6 +61,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -156,6 +160,19 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     val hasPerformers = performers.isNotEmpty()
     LaunchedEffect(hasPerformers) { if (!hasPerformers && tab == 3) tab = 0 }
 
+    val maxTab = if (hasPerformers) 3 else 2
+    val scrollMem = remember { HashMap<Int, Int>() }
+    var restoring by remember { mutableStateOf(false) }
+    val tabNow by rememberUpdatedState(tab)
+    LaunchedEffect(Unit) { snapshotFlow { gridState.firstVisibleItemIndex }.collect { if (!restoring) scrollMem[tabNow] = it } }
+    LaunchedEffect(tab) {
+        restoring = true
+        val target = scrollMem[tab] ?: 0
+        kotlinx.coroutines.delay(60)
+        try { gridState.scrollToItem(target) } catch (_: Throwable) {}
+        restoring = false
+    }
+
     val wantSeries = tab == 1
     val all = remember(shelf, wantSeries) { shelf.items.filter { it.title.isSeries == wantSeries } }
     val list = remember(all, query, filt, sort) {
@@ -190,7 +207,23 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     var castOpen by remember { mutableStateOf(false) }
     if (castOpen) CastDialog(vm, null, false, pad = true) { castOpen = false }
     CompositionLocalProvider(if (tv) LocalBringIntoViewSpec provides FastBringIntoView else LocalBringIntoViewSpec provides LocalBringIntoViewSpec.current) {
-    Column(Modifier.fillMaxSize()) {
+    var swipeDx by remember { mutableFloatStateOf(0f) }
+    Column(
+        Modifier.fillMaxSize().then(
+            if (tv) Modifier else Modifier.pointerInput(tab, maxTab) {
+                androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                    onDragStart = { swipeDx = 0f },
+                    onDragEnd = {
+                        if (swipeDx < -200f && tab < maxTab) tab += 1
+                        else if (swipeDx > 200f && tab > 0) tab -= 1
+                        swipeDx = 0f
+                    },
+                    onDragCancel = { swipeDx = 0f },
+                    onHorizontalDrag = { _, dx -> swipeDx += dx }
+                )
+            }
+        )
+    ) {
         Row(
             Modifier.padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp)).background(CardBg).padding(6.dp)

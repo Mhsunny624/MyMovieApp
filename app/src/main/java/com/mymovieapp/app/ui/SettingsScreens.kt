@@ -847,6 +847,7 @@ fun StorageScreen(vm: LibraryViewModel, nav: NavController) {
             "Clear poster-still cache (${"%.1f".format(cacheBytes / 1048576.0)} MB)",
             "Frames made from your own videos are removed and rebuilt when needed. TMDB posters are not affected."
         ) { Thumbs.clearCache(ctx); cacheTick++ }
+        BackupRestoreSection(vm)
         OutlinedButton(
             onClick = {
                 scope.launch {
@@ -907,4 +908,56 @@ fun PasswordField(
             }
         }
     )
+}
+
+
+@Composable
+private fun BackupRestoreSection(vm: LibraryViewModel) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var askPass by remember { mutableStateOf<String?>(null) }       // "backup" or "restore"
+    var pass by remember { mutableStateOf("") }
+    var pendingRead by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pendingWrite by remember { mutableStateOf<android.net.Uri?>(null) }
+    val pickWrite = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u -> if (u != null) { pendingWrite = u; pass = ""; askPass = "backup" } }
+    val pickRead = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { pendingRead = u; pass = ""; askPass = "restore" } }
+    Text("Backup & restore", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Text("Saves your playlists, shares, logins, watch progress and My list into one file protected by a password. Use it before reinstalling.", color = Muted, style = MaterialTheme.typography.bodySmall)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(onClick = { pickWrite.launch("MyMovieApp-backup.mmb") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)) { Text("Back up") }
+        OutlinedButton(onClick = { pickRead.launch(arrayOf("*/*")) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)) { Text("Restore") }
+    }
+    askPass?.let { mode ->
+        AlertDialog(
+            onDismissRequest = { askPass = null },
+            title = { Text(if (mode == "backup") "Choose a password" else "Backup password") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (mode == "backup") Text("You will need this password to restore. It can't be recovered.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(pass, { pass = it }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = pass.length >= 4, onClick = {
+                    val p = pass; askPass = null
+                    scope.launch {
+                        try {
+                            if (mode == "backup") {
+                                val u = pendingWrite ?: return@launch
+                                val bytes = vm.buildBackup(p)
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ctx.contentResolver.openOutputStream(u, "wt")!!.use { it.write(bytes) } }
+                                Toast.makeText(ctx, "Backup saved", Toast.LENGTH_LONG).show()
+                            } else {
+                                val u = pendingRead ?: return@launch
+                                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ctx.contentResolver.openInputStream(u)!!.use { it.readBytes() } }
+                                val r = vm.restoreBackup(p, bytes)
+                                Toast.makeText(ctx, r ?: "Wrong password, or this isn't a backup file", Toast.LENGTH_LONG).show()
+                            }
+                        } catch (t: Throwable) { Toast.makeText(ctx, "Failed: ${t.message}", Toast.LENGTH_LONG).show() }
+                    }
+                }) { Text(if (mode == "backup") "Save" else "Restore") }
+            },
+            dismissButton = { TextButton(onClick = { askPass = null }) { Text("Cancel") } }
+        )
+    }
 }
