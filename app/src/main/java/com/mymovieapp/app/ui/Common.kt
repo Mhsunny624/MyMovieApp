@@ -37,6 +37,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.widget.Toast
@@ -136,7 +139,10 @@ fun Poster(url: String?, name: String, modifier: Modifier = Modifier, thumbFor: 
         contentAlignment = Alignment.Center
     ) {
         if (url != null) {
-            AsyncImage(model = url, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(
+                model = ImageRequest.Builder(ctx).data(url).crossfade(250).build(),
+                contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
+            )
         } else if (thumb != null) {
             AsyncImage(model = thumb, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
@@ -152,7 +158,9 @@ fun Poster(url: String?, name: String, modifier: Modifier = Modifier, thumbFor: 
 @Composable
 fun PosterCard(item: LibraryItem, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
     val tvKeys = LocalIsTv.current
-    Column(modifier.rememberFocus("t${item.title.id}").focusHighlight().tvLongPress(onLongClick).combinedClickable(onClick = onClick, onLongClick = if (tvKeys) null else onLongClick).padding(4.dp)) {
+    val haptic = LocalHapticFeedback.current
+    val buzzLong: (() -> Unit)? = onLongClick?.let { f -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); f() } }
+    Column(modifier.rememberFocus("t${item.title.id}").focusHighlight().tvLongPress(onLongClick).combinedClickable(onClick = onClick, onLongClick = if (tvKeys) null else buzzLong).padding(4.dp)) {
         Box {
             Poster(item.title.posterUrl, item.title.name, Modifier.fillMaxWidth(), thumbFor = item.videoUri)
             if (item.watched) {

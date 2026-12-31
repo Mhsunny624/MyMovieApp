@@ -33,10 +33,12 @@ fun HeroBanner(vm: LibraryViewModel, nav: NavController, item: LibraryItem, resu
             .rememberFocus("hero").focusHighlight(shape)
             .clickable { vm.openTitle(item.title) { nav.navigate(it) } }
     ) {
-        val url = item.title.posterUrl
+        val url = item.title.backdropUrl ?: item.title.posterUrl
+        val ctx = androidx.compose.ui.platform.LocalContext.current
         if (url != null) AsyncImage(
-            model = url, contentDescription = item.title.name, contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize()
+            model = coil.request.ImageRequest.Builder(ctx).data(url).crossfade(300).build(),
+            contentDescription = item.title.name, contentScale = ContentScale.Crop,
+            alignment = if (item.title.backdropUrl != null) Alignment.Center else Alignment.TopCenter, modifier = Modifier.fillMaxSize()
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22000000), Color(0xF2000000)))))
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

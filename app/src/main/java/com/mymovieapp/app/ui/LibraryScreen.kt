@@ -176,7 +176,12 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     val resumeHero = contAll.isNotEmpty()
     val heroItem = if (!homeOn) null else contAll.firstOrNull() ?: all.maxByOrNull { it.title.addedAt }
     val contRow = if (resumeHero) contAll.drop(1) else contAll
-    val headerCount = if (!homeOn) 0 else (if (heroItem != null) 1 else 0) + (if (contRow.isNotEmpty()) 2 else 0) + 1
+    val recentRow = remember(all, heroItem, contRow) {
+        val skip = (contRow.map { it.title.id } + listOfNotNull(heroItem?.title?.id)).toSet()
+        all.filter { it.title.id !in skip }.sortedByDescending { it.title.addedAt }.take(15)
+    }
+    val showRecent = homeOn && recentRow.size >= 4 && all.size > 20
+    val headerCount = if (!homeOn) 0 else (if (heroItem != null) 1 else 0) + (if (contRow.isNotEmpty()) 2 else 0) + (if (showRecent) 2 else 0) + 1
 
 
 
@@ -264,6 +269,14 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
                             item(key = "contR", span = { GridItemSpan(maxLineSpan) }) {
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     rowItems(contRow, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(if (tv) 120.dp else 100.dp)) }
+                                }
+                            }
+                        }
+                        if (showRecent) {
+                            item(key = "recH", span = { GridItemSpan(maxLineSpan) }) { HomeSectionTitle("Recently added") }
+                            item(key = "recR", span = { GridItemSpan(maxLineSpan) }) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    rowItems(recentRow, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(if (tv) 120.dp else 100.dp)) }
                                 }
                             }
                         }
