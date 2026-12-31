@@ -679,6 +679,45 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Looks for new/removed files in every folder and share. Posters are searched separately (Settings > Scan). */
+    data class Stats(val totalMs: Long, val monthMs: Long, val films: Int, val episodes: Int, val top: List<Pair<String, Long>>)
+
+    suspend fun stats(): Stats = withContext(Dispatchers.IO) {
+        val prog = dao.allProgress().first()
+        val byUri = dao.allVideos().first().associateBy { it.uri }
+        val titles = shelf.value.items.associate { it.title.id to it.title }
+        val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }
+        val monthStart = cal.timeInMillis
+        var total = 0L; var month = 0L; var films = 0; var eps = 0
+        val per = HashMap<Long, Long>()
+        prog.forEach { p ->
+            val v = byUri[p.uri] ?: return@forEach
+            val ms = if (p.durationMs > 0) minOf(p.positionMs, p.durationMs) else p.positionMs
+            total += ms
+            if (p.updatedAt >= monthStart) month += ms
+            per[v.titleId] = (per[v.titleId] ?: 0L) + ms
+            if (p.isWatched()) { if (titles[v.titleId]?.isSeries == true) eps++ else films++ }
+        }
+        val top = per.entries.sortedByDescending { it.value }.mapNotNull { e -> titles[e.key]?.let { it.name to e.value } }.take(5)
+        Stats(total, month, films, eps, top)
+    }
+
+    private val autoPrefs = app.getSharedPreferences("autoscan", Context.MODE_PRIVATE)
+    init {
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(25_000)
+            while (true) {
+                try {
+                    val due = System.currentTimeMillis() - autoPrefs.getLong("last", 0L) > 6 * 3600_000L
+                    if (prefs.autoRescan.value && due && busy.value == null && dao.foldersNow().isNotEmpty()) {
+                        autoPrefs.edit().putLong("last", System.currentTimeMillis()).apply()
+                        rescanAll()
+                    }
+                } catch (_: Throwable) { }
+                kotlinx.coroutines.delay(10 * 60_000L)
+            }
+        }
+    }
+
     fun rescanAll() {
         viewModelScope.launch {
             runBusy("Scanning…") {

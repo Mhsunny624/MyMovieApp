@@ -101,6 +101,7 @@ fun SettingsScreen(vm: LibraryViewModel, nav: NavController) {
             Triple("Libraries", "Folders, USB and network shares", "settings/libraries"),
             Triple("Scan", "TMDB key and titles that need a match", "settings/scan"),
             Triple("Stash", if (stashUrl != null) "Connected to ${stashUrl!!.substringAfter("://")}" else "Performers, server and drives", "settings/stash"),
+            Triple("Watch stats", "Hours watched and favourites", "settings/stats"),
             Triple("Data & storage", "What this device keeps", "settings/storage")
         ))
         SettingsSection("Watching", nav, listOf(
@@ -824,6 +825,14 @@ fun StorageScreen(vm: LibraryViewModel, nav: NavController) {
                 Text("After a share is connected or rescanned, makes a picture from each video that has no poster, in the background. Turn off to save bandwidth with heavy files.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = autoThumbs, onCheckedChange = { vm.prefs.setAutoThumbs(it) })
+        }
+        val autoRescan by vm.prefs.autoRescan.collectAsStateWithLifecycle()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Rescan automatically", fontWeight = FontWeight.SemiBold)
+                Text("While the app is open, looks for new videos in your folders and shares about every 6 hours.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = autoRescan, onCheckedChange = { vm.prefs.setAutoRescan(it) })
         }
         val hwDec by vm.prefs.hwDecoder.collectAsStateWithLifecycle()
         Row(verticalAlignment = Alignment.CenterVertically) {

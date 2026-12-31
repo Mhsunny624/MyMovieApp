@@ -29,6 +29,8 @@ class Prefs(ctx: Context) {
     fun setLivePlayer(v: Int) { livePlayer.value = v; sp.edit().putInt("livePlayer", v).apply() }
     val videoResize = MutableStateFlow(sp.getInt("videoResize", 0))   // 0 = fit, 3 = stretch, 4 = zoom
     val shuffle = MutableStateFlow(sp.getBoolean("shuffle", false))   // player: false = continuous (in order), true = shuffle
+    val autoRescan = MutableStateFlow(sp.getBoolean("autoRescan", true))   // rescan folders and shares every few hours while the app is open
+    fun setAutoRescan(v: Boolean) { autoRescan.value = v; sp.edit().putBoolean("autoRescan", v).apply() }
     val autoThumbs = MutableStateFlow(sp.getBoolean("autoThumbs", false))   // make video stills in the background after a scan
     val hwDecoder = MutableStateFlow(sp.getBoolean("hwDecoder", false))   // thumbnails: use the device's own video chip
     val subSources = MutableStateFlow(loadSources())

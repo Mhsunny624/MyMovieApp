@@ -297,6 +297,7 @@ fun settingsIcon(route: String): ImageVector? = when (route) {
     "settings/scan" -> Icons.Filled.Search
     "settings/stash" -> Icons.Filled.Face
     "settings/storage" -> Icons.Filled.Storage
+    "settings/stats" -> Icons.Filled.Info
     "settings/playback" -> Icons.Filled.PlayArrow
     "settings/subtitles" -> Icons.Filled.Subtitles
     "settings/livetv" -> Icons.Filled.LiveTv

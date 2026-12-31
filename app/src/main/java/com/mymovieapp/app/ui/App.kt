@@ -205,6 +205,7 @@ fun LibraryApp(vm: LibraryViewModel = viewModel()) {
                 WithFocusMemory { PerformerScreen(vm, nav, it.arguments!!.getInt("id")) }
             }
             composable("settings/storage") { Opaque { StorageScreen(vm, nav) } }
+            composable("settings/stats") { Opaque { StatsScreen(vm, nav) } }
             composable("web") { WithFocusMemory { WebScreen(vm, nav) } }
             composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
                 WithFocusMemory { DetailScreen(vm, nav, it.arguments!!.getLong("id")) }
