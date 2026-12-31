@@ -681,7 +681,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Looks for new/removed files in every folder and share. Posters are searched separately (Settings > Scan). */
-    data class Stats(val totalMs: Long, val monthMs: Long, val films: Int, val episodes: Int, val top: List<Pair<String, Long>>)
+    data class Stats(val totalMs: Long, val monthMs: Long, val films: Int, val episodes: Int, val top: List<Pair<String, Long>>, val yearMs: Long = 0, val yearFilms: Int = 0, val yearEps: Int = 0, val topYear: List<Pair<String, Long>> = emptyList())
 
     suspend fun stats(): Stats = withContext(Dispatchers.IO) {
         val prog = dao.allProgress().first()
@@ -689,18 +689,21 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
         val titles = shelf.value.items.associate { it.title.id to it.title }
         val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }
         val monthStart = cal.timeInMillis
-        var total = 0L; var month = 0L; var films = 0; var eps = 0
-        val per = HashMap<Long, Long>()
+        val yStart = java.util.Calendar.getInstance().apply { set(java.util.Calendar.DAY_OF_YEAR, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0) }.timeInMillis
+        var total = 0L; var month = 0L; var films = 0; var eps = 0; var yms = 0L; var yf = 0; var ye = 0
+        val per = HashMap<Long, Long>(); val perY = HashMap<Long, Long>()
         prog.forEach { p ->
             val v = byUri[p.uri] ?: return@forEach
             val ms = if (p.durationMs > 0) minOf(p.positionMs, p.durationMs) else p.positionMs
             total += ms
             if (p.updatedAt >= monthStart) month += ms
+            if (p.updatedAt >= yStart) { yms += ms; perY[v.titleId] = (perY[v.titleId] ?: 0L) + ms; if (p.isWatched()) { if (titles[v.titleId]?.isSeries == true) ye++ else yf++ } }
             per[v.titleId] = (per[v.titleId] ?: 0L) + ms
             if (p.isWatched()) { if (titles[v.titleId]?.isSeries == true) eps++ else films++ }
         }
         val top = per.entries.sortedByDescending { it.value }.mapNotNull { e -> titles[e.key]?.let { it.name to e.value } }.take(5)
-        Stats(total, month, films, eps, top)
+        val topY = perY.entries.sortedByDescending { it.value }.mapNotNull { e -> titles[e.key]?.let { it.name to e.value } }.take(5)
+        Stats(total, month, films, eps, top, yms, yf, ye, topY)
     }
 
     private val autoPrefs = app.getSharedPreferences("autoscan", Context.MODE_PRIVATE)

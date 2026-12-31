@@ -35,6 +35,10 @@ class Prefs(ctx: Context) {
     /** Where the intro of this show starts and how long it lasted, as last skipped by hand. */
     fun introOf(g: String): Pair<Long, Long>? = sp.getString("intro|$g", null)?.split(",")?.let { a -> a.getOrNull(0)?.toLongOrNull()?.let { st -> a.getOrNull(1)?.toLongOrNull()?.let { st to it } } }
     fun saveIntro(g: String, start: Long, len: Long) { sp.edit().putString("intro|$g", "$start,$len").apply() }
+    val nightMode = MutableStateFlow(sp.getBoolean("nightMode", false))   // player: evens out loud and quiet sound
+    fun setNightMode(v: Boolean) { nightMode.value = v; sp.edit().putBoolean("nightMode", v).apply() }
+    val frameMatch = MutableStateFlow(sp.getBoolean("frameMatch", true))   // TV: switch the screen to the film's frame rate
+    fun setFrameMatch(v: Boolean) { frameMatch.value = v; sp.edit().putBoolean("frameMatch", v).apply() }
     fun setAutoRescan(v: Boolean) { autoRescan.value = v; sp.edit().putBoolean("autoRescan", v).apply() }
     val autoThumbs = MutableStateFlow(sp.getBoolean("autoThumbs", false))   // make video stills in the background after a scan
     val hwDecoder = MutableStateFlow(sp.getBoolean("hwDecoder", false))   // thumbnails: use the device's own video chip

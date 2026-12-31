@@ -160,6 +160,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     val vlc = remember {
         try {
             val base = arrayListOf("--network-caching=3000", "--file-caching=2000", "--http-reconnect")
+            if (vm.prefs.nightMode.value) { base.add("--audio-filter=compressor"); base.add("--compressor-threshold=-24"); base.add("--compressor-ratio=6"); base.add("--compressor-makeup-gain=8") }
             try { LibVLC(ctx, ArrayList(base + vlcSubtitleArgs(vm.prefs))) }
             catch (_: Throwable) { LibVLC(ctx, base) }      // if this VLC refuses a style option, still play
         } catch (t: Throwable) { vlcInitError = t.toString(); null }
@@ -611,6 +612,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                 MediaPlayer.Event.Playing -> {
                     playing = true; buffering = false
                     mp.setRate(speedNow)
+                    if (tv && vm.prefs.frameMatch.value) matchFrameRate(act, mp)
                     applyScale()
                     refreshTracks()
                     if (type == "channel") { vm.markChannel(id, false); attempt = 0 }
@@ -1416,4 +1418,27 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
             dismissButton = { TextButton(onClick = { extAsk = false }) { Text("Cancel") } }
         )
     }
+}
+
+
+/** On Google TV, asks the screen for a refresh rate that suits the video (24p film on a 24/48/72 Hz mode, and so on). */
+private fun matchFrameRate(act: Activity?, mp: MediaPlayer) {
+    try {
+        if (act == null || android.os.Build.VERSION.SDK_INT < 23) return
+        val vt = mp.currentVideoTrack as? org.videolan.libvlc.interfaces.IMedia.VideoTrack ?: return
+        if (vt.frameRateDen <= 0 || vt.frameRateNum <= 0) return
+        val fps = vt.frameRateNum.toFloat() / vt.frameRateDen
+        if (fps < 10f || fps > 120f) return
+        val disp = act.windowManager.defaultDisplay
+        val cur = disp.mode
+        val best = disp.supportedModes
+            .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+            .map { m -> val k = Math.round(m.refreshRate / fps).coerceAtLeast(1); m to Math.abs(m.refreshRate - fps * k) }
+            .filter { it.second < 0.2f }
+            .minByOrNull { it.second + (it.first.refreshRate - fps).coerceAtLeast(0f) * 0.001f }?.first ?: return
+        act.runOnUiThread {
+            val lp = act.window.attributes
+            if (lp.preferredDisplayModeId != best.modeId) { lp.preferredDisplayModeId = best.modeId; act.window.attributes = lp }
+        }
+    } catch (_: Throwable) {}
 }

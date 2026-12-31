@@ -677,6 +677,22 @@ fun PlaybackSettingsScreen(vm: LibraryViewModel, nav: NavController) {
     val autoplay by vm.prefs.autoplayNext.collectAsStateWithLifecycle()
 
     SettingsPage("Playback", nav) {
+        val night by vm.prefs.nightMode.collectAsStateWithLifecycle()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Night mode", fontWeight = FontWeight.SemiBold)
+                Text("Evens out sound so explosions are softer and whispers clearer. Applies to the next video you open.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = night, onCheckedChange = { vm.prefs.setNightMode(it) })
+        }
+        val fmatch by vm.prefs.frameMatch.collectAsStateWithLifecycle()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Match frame rate (TV)", fontWeight = FontWeight.SemiBold)
+                Text("Switches the TV to the film's own speed, for smoother motion, when the TV supports it.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = fmatch, onCheckedChange = { vm.prefs.setFrameMatch(it) })
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Autoplay next episode", fontWeight = FontWeight.SemiBold)
