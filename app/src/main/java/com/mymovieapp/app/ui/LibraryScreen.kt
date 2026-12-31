@@ -61,6 +61,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableFloatStateOf
@@ -211,7 +212,7 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     Column(
         Modifier.fillMaxSize().then(
             if (tv) Modifier else Modifier.pointerInput(tab, maxTab) {
-                androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                detectHorizontalDragGestures(
                     onDragStart = { swipeDx = 0f },
                     onDragEnd = {
                         if (swipeDx < -200f && tab < maxTab) tab += 1
