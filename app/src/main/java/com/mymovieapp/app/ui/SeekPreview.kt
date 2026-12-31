@@ -94,14 +94,14 @@ fun SeekPreviewBubble(uri: String?, ms: Long?, frac: Float) {
     LaunchedEffect(frames, ms?.div(5000)) {
         if (frames != null && ms != null) { delay(120); frames.frame(ms)?.let { bmp = it } }
     }
-    if (frames == null || ms == null) return
+    if (ms == null) return
     BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
         val w = 160.dp
         Column(
             Modifier.offset(x = (maxWidth - w) * frac.coerceIn(0f, 1f)).width(w),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black)) {
+            if (frames != null) Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black)) {
                 bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
             }
             Text(fmtTime(ms), color = Color.White, style = MaterialTheme.typography.labelMedium)

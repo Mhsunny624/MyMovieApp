@@ -768,6 +768,7 @@ fun PlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: Lon
     }
 
     val pvHolder = remember { arrayOfNulls<PlayerView>(1) }
+    var scrubMs by remember { mutableStateOf<Long?>(null) }
     // TV remote. Keys are caught here (MainActivity passes them on first) so they work wherever focus is.
     DisposableEffect(tv, type) {
         val myHandler: (android.view.KeyEvent) -> Boolean = handler@{ e ->
@@ -921,7 +922,11 @@ fun PlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: Lon
                     setShowShuffleButton(true)        // Continuous / Shuffle toggle
                     // the ⚙ button (speed + audio) is not needed on the phone: the top bar has both. Keep it on TV.
                     findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
-
+                    findViewById<androidx.media3.ui.TimeBar>(androidx.media3.ui.R.id.exo_progress)?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
+                        override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) { scrubMs = position }
+                        override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) { scrubMs = position }
+                        override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) { scrubMs = null }
+                    })
                 }
             },
             update = { pv ->
@@ -950,6 +955,12 @@ fun PlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: Lon
                 }
             }
         )
+        if (type == "file") {
+            val dur = exo.duration.takeIf { it > 0 } ?: 0L
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = if (tv) 110.dp else 96.dp).padding(horizontal = 16.dp)) {
+                SeekPreviewBubble(req?.uri, if (dur > 0) scrubMs else null, if (dur > 0 && scrubMs != null) scrubMs!!.toFloat() / dur else 0f)
+            }
+        }
         swipeLabel?.let {
             Text(
                 it, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold,
