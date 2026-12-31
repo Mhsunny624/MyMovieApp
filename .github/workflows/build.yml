@@ -4,14 +4,14 @@ name: Build and release
 # The app's "Check for updates" button reads the latest release.
 on:
   push:
-    branches: [main]
+    branches: [main, ui-refresh]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: build-release
+  group: build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -51,14 +51,16 @@ jobs:
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           COUNT=$(git rev-list --count HEAD)
           APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
           cp "$APK" "MyMovieApp-v${COUNT}.apk"
+          cp "$APK" MyMovieApp.apk
           NOTES=$(git log -1 --format=%B | grep -v -e '^Co-Authored-By' -e '^Claude-Session' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
-          gh release create "v${COUNT}" "MyMovieApp-v${COUNT}.apk" \
+          gh release create "v${COUNT}" "MyMovieApp-v${COUNT}.apk" MyMovieApp.apk \
             --title "MyMovieApp 1.0.${COUNT}" \
             --notes "$NOTES" \
             --latest
