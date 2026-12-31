@@ -1853,6 +1853,24 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
     fun clearStash() { viewModelScope.launch { StashImport.clear(getApplication(), AppDb.get(getApplication())); stashMsg.value = "Stash data removed." } }
 
     // ---------- storage ----------
+    /** Marks every video of a title watched, or clears their progress. */
+    fun setWatched(videos: List<Video>, watched: Boolean) {
+        viewModelScope.launch {
+            if (watched) videos.forEach { v ->
+                val d = if (v.durationMs > 0) v.durationMs else 1000L
+                dao.saveProgress(Progress(v.uri, d, d, System.currentTimeMillis()))
+            } else dao.clearProgressOf(videos.map { it.uri })
+        }
+    }
+
+    /** Titles in your library that TMDB recommends for this one. */
+    suspend fun similarInLibrary(t: Title): List<LibraryItem> {
+        val id = t.tmdbId ?: return emptyList()
+        val ids = tmdb.similar(t.kind, id).toSet()
+        if (ids.isEmpty()) return emptyList()
+        return shelf.value.items.filter { it.title.tmdbId in ids && it.title.id != t.id }.take(12)
+    }
+
     fun clearProgress() { viewModelScope.launch { dao.clearProgress() } }
     fun clearChannels() {
         removedPrefs.edit().clear().apply()

@@ -63,6 +63,13 @@ class Tmdb(private val keyProvider: () -> String) {
         }
     }
 
+    /** TMDB ids of films or shows like this one. */
+    suspend fun similar(kind: String, id: Int): List<Int> {
+        val tv = kind == "series"
+        val arr = call("${if (tv) "tv" else "movie"}/$id/recommendations")?.optJSONArray("results") ?: return emptyList()
+        return (0 until arr.length()).map { arr.getJSONObject(it).getInt("id") }
+    }
+
     suspend fun info(kind: String, id: Int): Info? {
         val tv = kind == "series"
         val o = call("${if (tv) "tv" else "movie"}/$id", mapOf("append_to_response" to "credits")) ?: return null

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
@@ -56,6 +57,9 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
         epInfo = if (t.isSeries) vm.episodeInfo(t, activeSeason) else emptyMap()
     }
 
+    val allWatched = videos.isNotEmpty() && videos.all { progress[it.uri]?.isWatched() == true }
+    var similar by remember(id) { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    LaunchedEffect(t.tmdbId) { similar = vm.similarInLibrary(t) }
     val resume = pickResume(videos, progress)
     val label = resume?.let { v ->
         val p = progress[v.uri]
@@ -104,6 +108,9 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
                 IconButton(onClick = { vm.toggleFavorite(t.id, !t.favorite) }) {
                     Icon(if (t.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "My list", tint = if (t.favorite) Accent else Color.White)
                 }
+                IconButton(onClick = { vm.setWatched(videos, !allWatched) }) {
+                    Icon(Icons.Filled.CheckCircle, if (allWatched) "Mark unwatched" else "Mark watched", tint = if (allWatched) Accent else Color.White)
+                }
                 IconButton(onClick = { matchOpen = true }) { Icon(Icons.Filled.Edit, "Fix match") }
                 if (!t.isSeries && videos.size == 1) {
                     IconButton(onClick = { renameId = videos[0].id }) { Icon(Icons.Filled.DriveFileRenameOutline, "Rename file") }
@@ -121,6 +128,14 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
             }
         }
 
+        if (similar.isNotEmpty()) item {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                Text("More like this", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(similar, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(110.dp)) }
+                }
+            }
+        }
         if (t.isSeries) {
             if (seasons.size > 1) item {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1230,6 +1230,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                     }
                     if (showBar) {
                         IconButton(onClick = { seekTo(posMs + 10_000); bump() }, modifier = fh) { Icon(Icons.Filled.Forward10, "Forward 10 s", tint = Color.White) }
+                        if (type != "channel") TextButton(onClick = { seekTo(posMs + 85_000); bump() }, modifier = fh) { Text("+85s", color = Color.White, fontWeight = FontWeight.Bold) }
                     }
                     IconButton(onClick = { doNext(); bump() }, enabled = hasNext, modifier = fh) {
                         Icon(Icons.Filled.SkipNext, "Next", tint = if (hasNext) Color.White else Color(0x44FFFFFF))

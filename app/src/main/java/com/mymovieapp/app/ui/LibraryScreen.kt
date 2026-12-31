@@ -61,6 +61,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -152,6 +154,7 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var sort by rememberSaveable { mutableStateOf(SortBy.RECENT) }
     var filt by rememberSaveable { mutableStateOf(Filt.ALL) }
+    var decade by rememberSaveable { mutableIntStateOf(0) }
     val gridState = rememberLazyGridState()
     val tv = LocalIsTv.current
     val pullState = rememberPullToRefreshState()
@@ -176,8 +179,10 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
 
     val wantSeries = tab == 1
     val all = remember(shelf, wantSeries) { shelf.items.filter { it.title.isSeries == wantSeries } }
-    val list = remember(all, query, filt, sort) {
+    val decades = remember(all) { all.mapNotNull { it.title.year }.map { it / 10 * 10 }.distinct().sortedDescending() }
+    val list = remember(all, query, filt, sort, decade) {
         all
+            .filter { decade == 0 || ((it.title.year ?: -1) / 10 * 10) == decade }
             .filter { query.isBlank() || it.title.name.contains(query.trim(), ignoreCase = true) }
             .filter { when (filt) { Filt.ALL -> true; Filt.UNWATCHED -> !it.watched; Filt.WATCHED -> it.watched } }
             .let { l ->
@@ -189,7 +194,7 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
             }
     }
     // Home extras above the grid (only when nothing is searched or filtered): a banner and "Continue watching".
-    val homeOn = query.isBlank() && filt == Filt.ALL && all.isNotEmpty()
+    val homeOn = query.isBlank() && filt == Filt.ALL && decade == 0 && all.isNotEmpty()
     val contAll = remember(all) { all.filter { it.progress > 0f && !it.watched }.sortedByDescending { it.lastWatched }.take(15) }
     val resumeHero = contAll.isNotEmpty()
     val heroItem = if (!homeOn) null else contAll.firstOrNull() ?: all.maxByOrNull { it.title.addedAt }
@@ -280,6 +285,10 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
         ) {
             SourceChip(vm)
             FolderChip(vm)
+            MenuChip("Sort: " + when (sort) { SortBy.RECENT -> "Recent"; SortBy.TITLE -> "A–Z"; SortBy.YEAR -> "Year" }, Icons.Filled.Sort,
+                SortBy.values().toList(), { when (it) { SortBy.RECENT -> "Recently added"; SortBy.TITLE -> "Title A–Z"; SortBy.YEAR -> "Year, newest first" } }) { sort = it }
+            MenuChip(if (filt == Filt.ALL) "Show: All" else filt.label, Icons.Filled.FilterList, Filt.values().toList(), { it.label }) { filt = it }
+            if (decades.size > 1) MenuChip(if (decade == 0) "Year" else "${decade}s", Icons.Filled.DateRange, listOf(0) + decades, { if (it == 0) "Any year" else "${it}s" }) { decade = it }
         }
         thumbMsg?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 20.dp)) }
         if (all.isEmpty() && query.isBlank() && shelf.items.isEmpty()) {

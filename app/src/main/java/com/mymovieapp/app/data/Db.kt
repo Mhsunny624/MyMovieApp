@@ -198,6 +198,7 @@ interface LibraryDao {
     @Query("SELECT * FROM progress WHERE uri = :uri") suspend fun progressOf(uri: String): Progress?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveProgress(p: Progress)
     @Query("DELETE FROM progress") suspend fun clearProgress()
+    @Query("DELETE FROM progress WHERE uri IN (:uris)") suspend fun clearProgressOf(uris: List<String>)
 
     // channels & links
     @Query("SELECT * FROM channels ORDER BY grp, name") fun channels(): Flow<List<Channel>>
