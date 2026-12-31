@@ -221,6 +221,8 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
             sleepMode = 0
         }
     }
+    LaunchedEffect(req) { req?.groupKey?.takeIf { type != "channel" }?.let { g -> vm.prefs.showSpeed(g)?.let { speed = it } } }
+    val introMark = remember(req) { req?.groupKey?.takeIf { type != "channel" }?.let { vm.prefs.introOf(it) } }
     var castFor by remember { mutableStateOf<com.mymovieapp.app.LibraryViewModel.CastItem?>(null) }
     // Handoff: the video plays on the TV and this screen is its remote. The session outlives this screen so next / previous keep casting.
     var castTv by remember { mutableStateOf(if (tv) null else CastSession.tv) }
@@ -986,6 +988,16 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                     .padding(horizontal = 14.dp, vertical = 8.dp)
             )
         }
+        introMark?.let { (st, len) ->
+            if (!controls && error == null && posMs in (st - 8_000)..(st + 40_000)) Row(
+                Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 80.dp)
+                    .clip(RoundedCornerShape(24.dp)).background(Color(0xCC000000))
+                    .focusHighlight(RoundedCornerShape(24.dp))
+                    .clickable { seekTo(maxOf(posMs, st) + len) }
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) { Text("Skip intro", color = Color.White, fontWeight = FontWeight.SemiBold) }
+        }
         if (nextOverlay && !controls && error == null) {
             Row(
                 Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 28.dp)
@@ -1082,7 +1094,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                             listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 4f, 6f, 8f).forEach { s ->
                                 DropdownMenuItem(
                                     text = { Text(speedLabel(s), color = if (speed == s) Accent else Color.Unspecified) },
-                                    onClick = { speed = s; if (castTv != null) castCmd("speed:$s") else mp.setRate(s); speedMenu = false }
+                                    onClick = { speed = s; reqNow?.groupKey?.let { g -> vm.prefs.saveShowSpeed(g, s) }; if (castTv != null) castCmd("speed:$s") else mp.setRate(s); speedMenu = false }
                                 )
                             }
                         }
@@ -1245,7 +1257,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                     }
                     if (showBar) {
                         IconButton(onClick = { seekTo(posMs + 10_000); bump() }, modifier = fh) { Icon(Icons.Filled.Forward10, "Forward 10 s", tint = Color.White) }
-                        if (type != "channel") TextButton(onClick = { seekTo(posMs + 85_000); bump() }, modifier = fh) { Text("+85s", color = Color.White, fontWeight = FontWeight.Bold) }
+                        if (type != "channel") TextButton(onClick = { if (posMs < 6 * 60_000L) reqNow?.groupKey?.let { g -> vm.prefs.saveIntro(g, posMs, 85_000) }; seekTo(posMs + 85_000); bump() }, modifier = fh) { Text("+85s", color = Color.White, fontWeight = FontWeight.Bold) }
                     }
                     TextButton(onClick = { sleepMode = when (sleepMode) { 0 -> 15; 15 -> 30; 30 -> 60; 60 -> -1; else -> 0 }; bump() }, modifier = fh) {
                         Text(when (sleepMode) { 0 -> "Sleep"; -1 -> "Sleep: end"; else -> "Sleep ${sleepMode}m" }, color = if (sleepMode != 0) Accent else Color(0x99FFFFFF), fontWeight = FontWeight.Bold)

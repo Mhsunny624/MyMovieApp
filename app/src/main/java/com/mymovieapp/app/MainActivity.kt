@@ -54,8 +54,15 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
-        com.mymovieapp.app.ui.PlayerKeys.handler?.invoke(event) == true || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        com.mymovieapp.app.ui.IdleClock.touch()
+        return com.mymovieapp.app.ui.PlayerKeys.handler?.invoke(event) == true || super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        com.mymovieapp.app.ui.IdleClock.touch()
+        return super.dispatchTouchEvent(ev)
+    }
 
     /** A video link or file sent from another app. */
     private fun handle(i: Intent?) {

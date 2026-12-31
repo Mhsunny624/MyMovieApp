@@ -72,6 +72,17 @@ fun LibraryApp(vm: LibraryViewModel = viewModel()) {
         dismissButton = { androidx.compose.material3.TextButton(onClick = { updateAvail = false }) { androidx.compose.material3.Text("Later") } }
     )
     if (updateOpen) UpdateDialog { updateOpen = false }
+    val tvIdle = LocalIsTv.current
+    var ambient by remember { mutableStateOf(false) }
+    val routeNow by rememberUpdatedState(route)
+    LaunchedEffect(tvIdle) {
+        if (!tvIdle) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(5000)
+            if (!ambient && routeNow == "library" && System.currentTimeMillis() - IdleClock.last > 150_000L) ambient = true
+        }
+    }
+    if (ambient) AmbientScreen(vm) { ambient = false; IdleClock.touch() }
     val deepPlay by vm.deepPlay.collectAsStateWithLifecycle()
     LaunchedEffect(deepPlay) {
         val id = deepPlay ?: return@LaunchedEffect

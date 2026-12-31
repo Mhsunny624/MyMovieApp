@@ -39,6 +39,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Casino
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
@@ -268,8 +269,18 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
             singleLine = true,
             placeholder = { Text("Search ${if (wantSeries) "series" else "films"}", color = Muted) },
             leadingIcon = { Icon(Icons.Filled.Search, null, tint = Muted) },
-            trailingIcon = {
-                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear") }
+trailingIcon = {
+                Row {
+                    val ctxV = androidx.compose.ui.platform.LocalContext.current
+                    val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+                        r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { query = it }
+                    }
+                    IconButton(onClick = {
+                        try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
+                        catch (_: Throwable) { android.widget.Toast.makeText(ctxV, "Voice search isn't available on this device", android.widget.Toast.LENGTH_SHORT).show() }
+                    }) { Icon(Icons.Filled.Mic, "Voice search") }
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear") }
+                }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             shape = RoundedCornerShape(16.dp),

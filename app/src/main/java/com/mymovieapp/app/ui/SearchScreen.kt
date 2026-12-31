@@ -53,7 +53,19 @@ fun SearchScreen(vm: LibraryViewModel, nav: NavController) {
             value = q, onValueChange = { q = it }, singleLine = true,
             placeholder = { Text("Search, or paste a video link") },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = { if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Filled.Close, "Clear") } },
+            trailingIcon = {
+                Row {
+                    val ctxV = androidx.compose.ui.platform.LocalContext.current
+                    val voice = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+                        r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { q = it }
+                    }
+                    IconButton(onClick = {
+                        try { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)) }
+                        catch (_: Throwable) { android.widget.Toast.makeText(ctxV, "Voice search isn't available on this device", android.widget.Toast.LENGTH_SHORT).show() }
+                    }) { Icon(Icons.Filled.Mic, "Voice search") }
+                    if (q.isNotEmpty()) IconButton(onClick = { q = "" }) { Icon(Icons.Filled.Close, "Clear") }
+                }
+            },
             shape = RoundedCornerShape(20.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Accent, unfocusedBorderColor = CardBg, cursorColor = Accent),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)

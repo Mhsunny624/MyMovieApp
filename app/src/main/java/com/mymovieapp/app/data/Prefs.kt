@@ -30,6 +30,11 @@ class Prefs(ctx: Context) {
     val videoResize = MutableStateFlow(sp.getInt("videoResize", 0))   // 0 = fit, 3 = stretch, 4 = zoom
     val shuffle = MutableStateFlow(sp.getBoolean("shuffle", false))   // player: false = continuous (in order), true = shuffle
     val autoRescan = MutableStateFlow(sp.getBoolean("autoRescan", true))   // rescan folders and shares every few hours while the app is open
+    fun showSpeed(g: String): Float? = sp.getFloat("spd|$g", 0f).takeIf { it > 0f }
+    fun saveShowSpeed(g: String, v: Float) { sp.edit().apply { if (v == 1f) remove("spd|$g") else putFloat("spd|$g", v) }.apply() }
+    /** Where the intro of this show starts and how long it lasted, as last skipped by hand. */
+    fun introOf(g: String): Pair<Long, Long>? = sp.getString("intro|$g", null)?.split(",")?.let { a -> a.getOrNull(0)?.toLongOrNull()?.let { st -> a.getOrNull(1)?.toLongOrNull()?.let { st to it } } }
+    fun saveIntro(g: String, start: Long, len: Long) { sp.edit().putString("intro|$g", "$start,$len").apply() }
     fun setAutoRescan(v: Boolean) { autoRescan.value = v; sp.edit().putBoolean("autoRescan", v).apply() }
     val autoThumbs = MutableStateFlow(sp.getBoolean("autoThumbs", false))   // make video stills in the background after a scan
     val hwDecoder = MutableStateFlow(sp.getBoolean("hwDecoder", false))   // thumbnails: use the device's own video chip
