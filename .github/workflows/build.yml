@@ -48,7 +48,15 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           RELEASE_KEY_ALIAS: mymovieapp
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: |
+          set +e
+          gradle :app:assembleRelease --no-daemon --stacktrace > "$RUNNER_TEMP/build.log" 2>&1
+          rc=$?
+          if [ $rc -ne 0 ]; then
+            grep -E '^e: |error:|FAILED|What went wrong' -A2 "$RUNNER_TEMP/build.log" | head -40 | while IFS= read -r l; do echo "::error::${l:0:300}"; done
+          fi
+          tail -5 "$RUNNER_TEMP/build.log"
+          exit $rc
 
       - name: Publish release
         if: github.ref == 'refs/heads/main'
