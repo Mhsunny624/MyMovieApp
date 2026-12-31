@@ -922,7 +922,7 @@ fun PlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: Lon
                     setShowShuffleButton(true)        // Continuous / Shuffle toggle
                     // the ⚙ button (speed + audio) is not needed on the phone: the top bar has both. Keep it on TV.
                     findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
-                    findViewById<androidx.media3.ui.TimeBar>(androidx.media3.ui.R.id.exo_progress)?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
+                    (findViewById<View>(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.TimeBar)?.addListener(object : androidx.media3.ui.TimeBar.OnScrubListener {
                         override fun onScrubStart(timeBar: androidx.media3.ui.TimeBar, position: Long) { scrubMs = position }
                         override fun onScrubMove(timeBar: androidx.media3.ui.TimeBar, position: Long) { scrubMs = position }
                         override fun onScrubStop(timeBar: androidx.media3.ui.TimeBar, position: Long, canceled: Boolean) { scrubMs = null }
