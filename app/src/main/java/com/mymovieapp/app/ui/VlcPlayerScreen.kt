@@ -185,6 +185,8 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     var seekable by remember(id) { mutableStateOf(false) }
     val showBar = type != "channel" || (seekable && lenMs > 30_000L)
     var dragFrac by remember { mutableStateOf<Float?>(null) }
+    var tvPrevMs by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(tvPrevMs) { if (tvPrevMs != null) { kotlinx.coroutines.delay(1500); tvPrevMs = null } }
     var audioList by remember { mutableStateOf<List<VlcTrack>>(emptyList()) }
     var spuList by remember { mutableStateOf<List<VlcTrack>>(emptyList()) }
     var videoList by remember { mutableStateOf<List<VlcTrack>>(emptyList()) }
@@ -1149,6 +1151,10 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xAA000000))))
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
+                if (showBar && type == "file") {
+                    val pm = dragFrac?.let { (it * lenMs).toLong() } ?: tvPrevMs
+                    SeekPreviewBubble(req?.uri, if (lenMs > 0) pm else null, if (lenMs > 0 && pm != null) pm.toFloat() / lenMs else 0f)
+                }
                 if (showBar) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val shown = dragFrac?.let { (it * lenMs).toLong() } ?: posMs
@@ -1167,6 +1173,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                                             if (ev.type == KeyEventType.KeyDown) {
                                                 val step = (10_000L * (1 + ev.nativeKeyEvent.repeatCount / 3)).coerceAtMost(120_000L)
                                                 seekTo(posNow + if (right) step else -step)
+                                if (lenMs > 0) tvPrevMs = (posNow + if (right) step else -step).coerceIn(0L, lenMs)
                                                 bump()
                                             }
                                             true

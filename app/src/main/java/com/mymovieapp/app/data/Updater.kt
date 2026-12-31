@@ -58,7 +58,7 @@ object Updater {
         }
     }
 
-    suspend fun download(ctx: Context, r: Release, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
+    suspend fun download(ctx: Context, r: Release, onProgress: (done: Long, total: Long, bytesPerSec: Long) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val out = File(dir, "MyMovieApp-${r.code}.apk")
         http.newCall(Request.Builder().url(r.apkUrl).build()).execute().use { resp ->
@@ -70,6 +70,7 @@ object Updater {
                     val buf = ByteArray(64 * 1024)
                     var n = 0L
                     var last = 0L
+                    val t0 = System.currentTimeMillis()
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val k = ins.read(buf)
@@ -77,13 +78,13 @@ object Updater {
                         os.write(buf, 0, k)
                         n += k
                         val now = System.currentTimeMillis()
-                        if (total > 0 && now - last > 150) { last = now; onProgress((n.toFloat() / total).coerceIn(0f, 1f)) }
+                        if (now - last > 150) { last = now; onProgress(n, total, n * 1000 / maxOf(1L, now - t0)) }
                     }
                 }
             }
         }
         if (out.length() < 1_000_000) { out.delete(); throw IOException("The download looks incomplete. Try again.") }
-        onProgress(1f)
+        onProgress(out.length(), out.length(), 0L)
         out
     }
 

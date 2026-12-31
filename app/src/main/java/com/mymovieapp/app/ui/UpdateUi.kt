@@ -1,5 +1,13 @@
 package com.mymovieapp.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +37,9 @@ private sealed interface UpState {
     object Checking : UpState
     object UpToDate : UpState
     class Available(val r: Updater.Release) : UpState
-    class Downloading(val r: Updater.Release, val p: Float) : UpState
+    class Downloading(val r: Updater.Release, val done: Long, val total: Long, val bps: Long) : UpState {
+        val p: Float get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+    }
     class Ready(val file: File, val needsPermission: Boolean) : UpState
     class Failed(val msg: String) : UpState
 }
@@ -57,10 +67,10 @@ fun UpdateDialog(onClose: () -> Unit) {
     LaunchedEffect(Unit) { check() }
 
     fun download(r: Updater.Release) {
-        state = UpState.Downloading(r, 0f)
+        state = UpState.Downloading(r, 0L, r.size, 0L)
         scope.launch {
             state = try {
-                val f = Updater.download(ctx, r) { p -> state = UpState.Downloading(r, p) }
+                val f = Updater.download(ctx, r) { d, t, v -> state = UpState.Downloading(r, d, t, v) }
                 UpState.Ready(f, needsPermission = !Updater.install(ctx, f))
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 UpState.Failed(e.message ?: "The download failed.")
@@ -86,8 +96,17 @@ fun UpdateDialog(onClose: () -> Unit) {
                         Text("Download it now and install it over this app? Your data stays.", style = MaterialTheme.typography.bodyMedium)
                     }
                     is UpState.Downloading -> {
-                        LinearProgressIndicator(progress = { s.p.coerceAtLeast(0.02f) }, modifier = Modifier.fillMaxWidth(), color = Accent)
-                        Text("Downloading… ${(s.p * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Box(Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp)).background(Raised), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.fillMaxWidth(s.p.coerceAtLeast(0.03f)).fillMaxHeight().clip(RoundedCornerShape(13.dp)).background(Accent))
+                            Text(
+                                "${(s.p * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelMedium, modifier = Modifier.align(Alignment.Center)
+                            )
+                        }
+                        val mb = { b: Long -> "%.1f".format(b / 1_000_000.0) }
+                        val speed = if (s.bps > 0) " · ${mb(s.bps)} MB/s" else ""
+                        val left = if (s.bps > 0 && s.total > s.done) { val sec = (s.total - s.done) / s.bps; " · ${if (sec >= 60) "${sec / 60} min ${sec % 60} s" else "$sec s"} left" } else ""
+                        Text("${mb(s.done)} / ${if (s.total > 0) mb(s.total) else "?"} MB$speed$left", color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
                     is UpState.Ready -> {
                         if (s.needsPermission) Text("Android needs your OK first: switch on \"Allow from this source\" for this app in the page that opened, go back, then press Install.")
