@@ -1158,7 +1158,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
             ) {
                 if (showBar && type == "file") {
                     val pm = dragFrac?.let { (it * lenMs).toLong() } ?: tvPrevMs
-                    SeekPreviewBubble(req?.uri, if (lenMs > 0) pm else null, if (lenMs > 0 && pm != null) pm.toFloat() / lenMs else 0f)
+                    SeekPreviewBubble(req?.uri, if (lenMs > 0) pm else null, if (lenMs > 0 && pm != null) pm.toFloat() / lenMs else 0f, lenMs)
                 }
                 if (showBar) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

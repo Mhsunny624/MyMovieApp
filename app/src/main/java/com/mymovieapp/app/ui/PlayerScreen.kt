@@ -958,7 +958,7 @@ fun PlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: Lon
         if (type == "file") {
             val dur = exo.duration.takeIf { it > 0 } ?: 0L
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = if (tv) 110.dp else 96.dp).padding(horizontal = 16.dp)) {
-                SeekPreviewBubble(req?.uri, if (dur > 0) scrubMs else null, if (dur > 0 && scrubMs != null) scrubMs!!.toFloat() / dur else 0f)
+                SeekPreviewBubble(req?.uri, if (dur > 0) scrubMs else null, if (dur > 0 && scrubMs != null) scrubMs!!.toFloat() / dur else 0f, dur)
             }
         }
         swipeLabel?.let {
