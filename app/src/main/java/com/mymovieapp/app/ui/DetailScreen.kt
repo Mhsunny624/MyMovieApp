@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -116,7 +117,7 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
                     val ctxT = androidx.compose.ui.platform.LocalContext.current
                     val scopeT = rememberCoroutineScope()
                     IconButton(onClick = {
-                        scopeT.launch {
+                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
                             val k = vm.trailerKey(t)
                             if (k == null) android.widget.Toast.makeText(ctxT, "No trailer found", android.widget.Toast.LENGTH_SHORT).show()
                             else try { ctxT.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=$k")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }

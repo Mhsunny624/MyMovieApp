@@ -868,7 +868,7 @@ fun StorageScreen(vm: LibraryViewModel, nav: NavController) {
             AlertDialog(
                 onDismissRequest = { logText = null },
                 title = { Text("App log") },
-                text = { Text(t, style = MaterialTheme.typography.bodySmall, modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) },
+                text = { Text(t, style = MaterialTheme.typography.bodySmall, modifier = Modifier.height(380.dp).verticalScroll(rememberScrollState())) },
                 confirmButton = { TextButton(onClick = { logText = null }) { Text("Close") } }
             )
         }
