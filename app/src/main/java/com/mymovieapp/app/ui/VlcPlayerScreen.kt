@@ -189,7 +189,6 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     val showBar = type != "channel" || (seekable && lenMs > 30_000L)
     var dragFrac by remember { mutableStateOf<Float?>(null) }
     var tvPrevMs by remember { mutableStateOf<Long?>(null) }
-    }
     LaunchedEffect(tvPrevMs) { if (tvPrevMs != null) { kotlinx.coroutines.delay(1500); tvPrevMs = null } }
     var audioList by remember { mutableStateOf<List<VlcTrack>>(emptyList()) }
     var spuList by remember { mutableStateOf<List<VlcTrack>>(emptyList()) }
@@ -221,6 +220,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
             swipeLabel = "Sleep timer: paused"
             sleepMode = 0
         }
+    }
     var castFor by remember { mutableStateOf<com.mymovieapp.app.LibraryViewModel.CastItem?>(null) }
     // Handoff: the video plays on the TV and this screen is its remote. The session outlives this screen so next / previous keep casting.
     var castTv by remember { mutableStateOf(if (tv) null else CastSession.tv) }
