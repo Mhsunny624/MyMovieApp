@@ -1058,6 +1058,7 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
     val incoming = MutableStateFlow<String?>(null)
     /** A video id opened from the TV home screen's Watch Next row. */
     val deepPlay = MutableStateFlow<Long?>(null)
+    val deepAction = MutableStateFlow<String?>(null)   // "continue" or "random", from an app-icon shortcut or the widget
 
     /** A link or file sent by another app: play it straight away. */
     fun openIncoming(raw: String, go: (String) -> Unit) {

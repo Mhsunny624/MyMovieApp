@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">MyMovieApp</string>
+    <string name="sc_continue">Continue watching</string>
+    <string name="sc_random">Surprise me</string>
 </resources>

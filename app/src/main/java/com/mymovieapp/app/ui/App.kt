@@ -89,6 +89,23 @@ fun LibraryApp(vm: LibraryViewModel = viewModel()) {
         vm.deepPlay.value = null
         nav.navigate("player/file/$id")
     }
+    val deepAction by vm.deepAction.collectAsStateWithLifecycle()
+    val shelfNow by vm.shelf.collectAsStateWithLifecycle()
+    LaunchedEffect(deepAction, shelfNow.items.isNotEmpty()) {
+        val a = deepAction ?: return@LaunchedEffect
+        val items = shelfNow.items
+        if (items.isEmpty()) return@LaunchedEffect
+        vm.deepAction.value = null
+        val pick = if (a == "continue") items.filter { it.progress > 0f && !it.watched && it.videoId != 0L }.maxByOrNull { it.lastWatched }
+            ?: items.filter { it.nextUp && it.videoId != 0L }.maxByOrNull { it.lastWatched }
+        else items.filter { !it.watched && it.videoId != 0L }.randomOrNull()
+        if (pick != null) nav.navigate("player/file/${pick.videoId}")
+    }
+    val widgetCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(shelfNow) {
+        val last = shelfNow.items.filter { (it.progress > 0f || it.nextUp) && !it.watched && it.videoId != 0L }.maxByOrNull { it.lastWatched }
+        MovieWidget.publish(widgetCtx, last?.title?.name, last?.let { if (it.progress > 0f) "${(it.progress * 100).toInt()}% watched" else "Next up" })
+    }
     val incoming by vm.incoming.collectAsStateWithLifecycle()
     LaunchedEffect(incoming) {
         val raw = incoming ?: return@LaunchedEffect

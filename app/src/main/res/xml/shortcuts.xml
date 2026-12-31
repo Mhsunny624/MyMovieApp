@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="continue" android:enabled="true" android:shortcutShortLabel="@string/sc_continue" android:shortcutLongLabel="@string/sc_continue">
+        <intent android:action="android.intent.action.VIEW" android:data="mymovieapp://continue/0" android:targetPackage="com.mymovieapp.app" android:targetClass="com.mymovieapp.app.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="random" android:enabled="true" android:shortcutShortLabel="@string/sc_random" android:shortcutLongLabel="@string/sc_random">
+        <intent android:action="android.intent.action.VIEW" android:data="mymovieapp://random/0" android:targetPackage="com.mymovieapp.app" android:targetClass="com.mymovieapp.app.MainActivity" />
+    </shortcut>
+</shortcuts>

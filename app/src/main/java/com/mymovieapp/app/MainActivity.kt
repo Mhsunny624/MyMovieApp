@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
     /** A video link or file sent from another app. */
     private fun handle(i: Intent?) {
         val raw: String? = when (i?.action) {
-            Intent.ACTION_VIEW -> if (i.data?.scheme == "mymovieapp") { vm.deepPlay.value = i.data?.lastPathSegment?.toLongOrNull(); null } else i.data?.toString()
+            Intent.ACTION_VIEW -> if (i.data?.scheme == "mymovieapp") { if (i.data?.host == "continue" || i.data?.host == "random") vm.deepAction.value = i.data?.host else vm.deepPlay.value = i.data?.lastPathSegment?.toLongOrNull(); null } else i.data?.toString()
             Intent.ACTION_SEND -> {
                 val link = Regex("""https?://\S+""").find(i.getStringExtra(Intent.EXTRA_TEXT).orEmpty())?.value
                 if (link == null) Toast.makeText(this, "No link found in what was shared", Toast.LENGTH_SHORT).show()
