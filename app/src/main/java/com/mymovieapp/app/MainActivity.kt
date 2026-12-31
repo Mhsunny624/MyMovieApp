@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         )
         val isTv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
                 getSystemService(UiModeManager::class.java).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        com.mymovieapp.app.ui.ThemeOptions.load(this)
         setContent {
             LibraryTheme {
                 CompositionLocalProvider(LocalIsTv provides isTv) { LibraryApp(vm) }

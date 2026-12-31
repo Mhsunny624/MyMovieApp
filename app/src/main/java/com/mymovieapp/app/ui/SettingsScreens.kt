@@ -125,6 +125,7 @@ fun SettingsScreen(vm: LibraryViewModel, nav: NavController) {
         }
         run {
             var updateOpen by remember { mutableStateOf(false) }
+            var themeOpen by remember { mutableStateOf(false) }
             val appCtx = LocalContext.current
             Text(
                 "APP", color = Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp,
@@ -132,7 +133,9 @@ fun SettingsScreen(vm: LibraryViewModel, nav: NavController) {
             )
             Card(colors = CardDefaults.cardColors(containerColor = CardBg, contentColor = Color.White), shape = RoundedCornerShape(16.dp)) {
                 SettingsRow("Check for updates", "Version ${com.mymovieapp.app.data.Updater.current(appCtx).name}", Icons.Filled.SystemUpdate) { updateOpen = true }
+                SettingsRow("Appearance", "Accent colour and true black", Icons.Filled.Palette) { themeOpen = true }
             }
+            if (themeOpen) AppearanceDialog { themeOpen = false }
             if (updateOpen) UpdateDialog { updateOpen = false }
         }
 

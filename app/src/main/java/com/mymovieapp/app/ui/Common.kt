@@ -60,9 +60,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 
-val Accent = Color(0xFFF59E42)
-val Bg = Color(0xFF0C0C0E)
-val CardBg = Color(0xFF1A1A1F)
+var Accent by mutableStateOf(Color(0xFFF59E42))
+var Bg by mutableStateOf(Color(0xFF0C0C0E))
+var CardBg by mutableStateOf(Color(0xFF1A1A1F))
 val Muted = Color(0xFF9A9AA3)
 val OnAccent = Color(0xFF1F1200)
 val Raised = Color(0xFF26262C)
