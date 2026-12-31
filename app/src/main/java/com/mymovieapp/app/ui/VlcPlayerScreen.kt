@@ -121,6 +121,9 @@ private fun vlcTracks(list: Array<MediaPlayer.TrackDescription>?, current: Int):
         .map { VlcTrack(it.id, it.name ?: "Track ${it.id}", it.id == current) }
 
 /** The address VLC opens. SMB / FTP get the saved login put into the address. */
+/** The channel you were watching before this one, for a quick jump back. */
+object ChannelHistory { var prev: Long? = null }
+
 private fun vlcSource(clean: String): Uri {
     val src = Uri.parse(clean)
     return when (src.scheme?.lowercase()) {
@@ -367,6 +370,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
         vm.saveProgress(key, if (finished) dur else posNow, dur)
     }
     val goTo: (Long) -> Unit = { nid ->
+        if (type == "channel") ChannelHistory.prev = id
         saveNow()
         keepPlayerWindow = true
         if (castTv != null) CastSession.handover = true
@@ -1232,6 +1236,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                         IconButton(onClick = { seekTo(posMs + 10_000); bump() }, modifier = fh) { Icon(Icons.Filled.Forward10, "Forward 10 s", tint = Color.White) }
                         if (type != "channel") TextButton(onClick = { seekTo(posMs + 85_000); bump() }, modifier = fh) { Text("+85s", color = Color.White, fontWeight = FontWeight.Bold) }
                     }
+                    if (type == "channel" && ChannelHistory.prev != null && ChannelHistory.prev != id) TextButton(onClick = { ChannelHistory.prev?.let(goTo); bump() }, modifier = fh) { Text("Last", color = Color.White, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { doNext(); bump() }, enabled = hasNext, modifier = fh) {
                         Icon(Icons.Filled.SkipNext, "Next", tint = if (hasNext) Color.White else Color(0x44FFFFFF))
                     }

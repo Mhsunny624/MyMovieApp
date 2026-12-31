@@ -1756,6 +1756,19 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
         stashServer.clear(); stashServerUrl.value = null
         stashMsg.value = "Disconnected from the Stash server. The data already imported stays on this device."
     }
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(8000)
+            while (true) {
+                try {
+                    val urls = dao.playlists().first().map { it.url }.filter { it.isNotBlank() }
+                    com.mymovieapp.app.data.Guide.refresh(getApplication(), dao, urls, false)
+                    com.mymovieapp.app.data.Guide.reload(dao)
+                } catch (_: Throwable) { }
+                kotlinx.coroutines.delay(60_000)
+            }
+        }
+    }
     init { viewModelScope.launch { kotlinx.coroutines.delay(2500); try { syncStashDrives(false) } catch (_: Throwable) {}; try { syncStashServer(false, false) } catch (_: Throwable) {} } }
 
     /** Looks for new or changed Stash data on every connected drive (library folders and drives linked in Settings). Returns a one-line result. */

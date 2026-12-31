@@ -1024,6 +1024,8 @@ private fun Hero(c: Channel, playlist: String, group: String, onClick: () -> Uni
 @Composable
 private fun ChannelRow(c: Channel, playlist: String, dead: Boolean = false, selecting: Boolean = false, selected: Boolean = false, onLongClick: () -> Unit = {}, onClick: () -> Unit, onFav: () -> Unit) {
     val tvKeys = LocalIsTv.current
+    val guideNow by com.mymovieapp.app.data.Guide.now.collectAsStateWithLifecycle()
+    val onNow = c.tvgId?.let { guideNow[it] }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1062,7 +1064,7 @@ private fun ChannelRow(c: Channel, playlist: String, dead: Boolean = false, sele
     color = if (dead) Muted else Color.Unspecified,
     maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold
 )
-            Text(listOf(groupLabel(c.grp), playlist).filter { it.isNotBlank() }.joinToString(" · "), color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+            Text(onNow ?: listOf(groupLabel(c.grp), playlist).filter { it.isNotBlank() }.joinToString(" · "), color = if (onNow != null) Accent else Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
         }
         if (dead) Icon(
             Icons.Filled.Warning, "Failed to play last time",

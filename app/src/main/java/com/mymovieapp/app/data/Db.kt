@@ -74,6 +74,15 @@ data class Channel(
     val tvgId: String? = null        // kept for a future program guide
 )
 
+@Entity(tableName = "programs", indices = [Index(value = ["tvgId"])])
+data class Program(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tvgId: String,
+    val start: Long,
+    val stop: Long,
+    val title: String
+)
+
 @Entity(tableName = "playlists")
 data class Playlist(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -197,6 +206,10 @@ interface LibraryDao {
     @Query("SELECT * FROM progress") fun allProgress(): Flow<List<Progress>>
     @Query("SELECT * FROM progress WHERE uri = :uri") suspend fun progressOf(uri: String): Progress?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveProgress(p: Progress)
+    @Query("SELECT DISTINCT tvgId FROM channels WHERE tvgId IS NOT NULL AND tvgId != ''") suspend fun tvgIds(): List<String>
+    @Query("DELETE FROM programs") suspend fun clearPrograms()
+    @Insert suspend fun insertPrograms(l: List<Program>)
+    @Query("SELECT * FROM programs WHERE stop > :from AND start < :to ORDER BY start") suspend fun programsWindow(from: Long, to: Long): List<Program>
     @Query("DELETE FROM progress") suspend fun clearProgress()
     @Query("DELETE FROM progress WHERE uri IN (:uris)") suspend fun clearProgressOf(uris: List<String>)
 
@@ -274,8 +287,8 @@ interface LibraryDao {
 
 @Database(
     entities = [LibraryFolder::class, Title::class, Video::class, Progress::class, Channel::class, SmbServer::class, Playlist::class,
-        StashScene::class, StashPerformer::class, StashLink::class],
-    version = 8,
+        StashScene::class, StashPerformer::class, StashLink::class, Program::class],
+    version = 9,
     exportSchema = false
 )
 abstract class AppDb : RoomDatabase() {
@@ -285,7 +298,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "library.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build().also { inst = it }
         }
     }
@@ -306,6 +319,12 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("ALTER TABLE `channels` ADD COLUMN `lastPlayed` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `channels` ADD COLUMN `tvgId` TEXT")
         db.execSQL("CREATE TABLE IF NOT EXISTS `playlists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, `groupList` TEXT NOT NULL)")
+    }
+}
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `programs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tvgId` TEXT NOT NULL, `start` INTEGER NOT NULL, `stop` INTEGER NOT NULL, `title` TEXT NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_programs_tvgId` ON `programs` (`tvgId`)")
     }
 }
 val MIGRATION_7_8 = object : Migration(7, 8) {

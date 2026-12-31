@@ -40,7 +40,8 @@ class SeekFrames(private val ctx: Context, private val uri: String) {
     @Volatile private var step = 10_000L
 
     /** Local files only: reading a network share in the background could slow the video down. */
-    val canPrefetch: Boolean get() = !uri.startsWith("smb://") && !uri.startsWith("ftp://")
+    val isNetwork: Boolean get() = uri.startsWith("smb://") || uri.startsWith("ftp://")
+    val canPrefetch: Boolean get() = true
 
     private fun open(): MediaMetadataRetriever {
         r?.let { return it }
@@ -105,7 +106,8 @@ class SeekFrames(private val ctx: Context, private val uri: String) {
         if (durMs <= 0) return@withContext
         step = maxOf(10_000L, durMs / 150)
         val n = (durMs / step).toInt() + 1
-        for (stride in intArrayOf(16, 8, 4, 2, 1)) {
+        // A share is read slowly and gently (about 30 pictures) so the video itself never stutters.
+        for (stride in if (isNetwork) intArrayOf(16, 8) else intArrayOf(16, 8, 4, 2, 1)) {
             var i = 0
             while (i < n) {
                 kotlinx.coroutines.currentCoroutineContext().let { if (!it.isActive) return@withContext }
@@ -117,7 +119,7 @@ class SeekFrames(private val ctx: Context, private val uri: String) {
                             catch (e: Throwable) { if (e is CancellationException) throw e; ok = false }
                         }
                     }
-                    delay(30)
+                    delay(if (isNetwork) 900 else 30)
                 }
                 i += stride
             }
@@ -139,7 +141,7 @@ fun SeekPreviewBubble(uri: String?, ms: Long?, frac: Float, durMs: Long = 0L) {
     val frames = remember(uri) { if (usable) SeekFrames(ctx, uri!!) else null }
     DisposableEffect(frames) { onDispose { frames?.close() } }
     LaunchedEffect(frames, durMs > 0) {
-        if (frames != null && durMs > 0 && frames.canPrefetch) { delay(2500); frames.prefetch(durMs) }
+        if (frames != null && durMs > 0 && frames.canPrefetch) { delay(if (frames.isNetwork) 8000 else 2500); frames.prefetch(durMs) }
     }
     var bmp by remember(frames) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(frames, ms) {
