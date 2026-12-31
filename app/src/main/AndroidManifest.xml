@@ -16,6 +16,8 @@
         <intent><action android:name="android.intent.action.OPEN_DOCUMENT" /></intent>
     </queries>
 
+        <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+
     <application
         android:allowBackup="true"
         android:banner="@drawable/tv_banner"
@@ -47,6 +49,12 @@
                 <data android:mimeType="video/*" />
                 <data android:mimeType="application/x-mpegURL" />
                 <data android:mimeType="application/vnd.apple.mpegurl" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mymovieapp" android:host="play" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

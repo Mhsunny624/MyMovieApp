@@ -51,6 +51,12 @@ fun LibraryApp(vm: LibraryViewModel = viewModel()) {
         onDispose { nav.removeOnDestinationChangedListener(l) }
     }
     val isPlayer = route?.startsWith("player") == true
+    val deepPlay by vm.deepPlay.collectAsStateWithLifecycle()
+    LaunchedEffect(deepPlay) {
+        val id = deepPlay ?: return@LaunchedEffect
+        vm.deepPlay.value = null
+        nav.navigate("player/file/$id")
+    }
     val incoming by vm.incoming.collectAsStateWithLifecycle()
     LaunchedEffect(incoming) {
         val raw = incoming ?: return@LaunchedEffect

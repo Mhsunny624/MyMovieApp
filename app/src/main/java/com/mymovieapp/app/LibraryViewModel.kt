@@ -1002,6 +1002,8 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
 
     // ---------- opened from another app ----------
     val incoming = MutableStateFlow<String?>(null)
+    /** A video id opened from the TV home screen's Watch Next row. */
+    val deepPlay = MutableStateFlow<Long?>(null)
 
     /** A link or file sent by another app: play it straight away. */
     fun openIncoming(raw: String, go: (String) -> Unit) {
@@ -1755,6 +1757,22 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
     fun disconnectStashServer() {
         stashServer.clear(); stashServerUrl.value = null
         stashMsg.value = "Disconnected from the Stash server. The data already imported stays on this device."
+    }
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val isTvDevice = getApplication<Application>().packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+            if (!isTvDevice) return@launch
+            shelf.map { sh ->
+                sh.items.filter { it.progress > 0.02f && !it.watched && it.videoId > 0 && it.title.posterUrl != null && it.durationMs > 0 }
+                    .sortedByDescending { it.lastWatched }.take(5)
+            }.distinctUntilChanged { a, b -> a.map { it.videoId to (it.progress * 50).toInt() } == b.map { it.videoId to (it.progress * 50).toInt() } }
+                .collectLatest { l ->
+                    kotlinx.coroutines.delay(4000)
+                    com.mymovieapp.app.data.WatchNext.publish(getApplication(), l.map {
+                        com.mymovieapp.app.data.WatchNext.Item(it.videoId, it.title.name, it.title.posterUrl!!, (it.progress * it.durationMs).toLong(), it.durationMs, it.lastWatched)
+                    })
+                }
+        }
     }
     init {
         viewModelScope.launch(Dispatchers.IO) {
