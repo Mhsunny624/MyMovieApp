@@ -78,7 +78,7 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
         if (t.isSeries) "${videos.size} episodes" else null,
         runMin?.let { if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min" },
         t.rating?.let { "★ %.1f".format(it) },
-        com.mymovieapp.app.data.qualityBadge(videos.map { it.fileName })
+        com.mymovieapp.app.data.qualityBadge(videos.map { it.fileName }, videos.map { it.videoHeight })
     ).joinToString(" · ")
     val tint = rememberPosterColor(t.posterUrl ?: t.backdropUrl)
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()

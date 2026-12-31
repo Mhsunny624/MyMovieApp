@@ -48,7 +48,8 @@ data class Video(
     val sizeBytes: Long,
     val addedAt: Long,
     val durationMs: Long = 0,      // 0 = not read yet, -1 = couldn't be read
-    val subPath: String? = null    // folder inside the source, e.g. "Mike Adriano/True Anal" (null = top level)
+    val subPath: String? = null,   // folder inside the source, e.g. "Mike Adriano/True Anal" (null = top level)
+    val videoHeight: Int = 0       // picture height in pixels: 0 = not read yet, -1 = no picture
 )
 
 @Entity(tableName = "progress")
@@ -170,9 +171,10 @@ interface LibraryDao {
     suspend fun retitle(id: Long, name: String, year: Int?, key: String)
     @Query("SELECT COUNT(*) FROM videos WHERE titleId = :id") suspend fun videoCountOf(id: Long): Int
     @Query("UPDATE videos SET titleId = :to WHERE titleId = :from") suspend fun moveVideos(from: Long, to: Long)
-    @Query("SELECT id, uri FROM videos WHERE durationMs = 0") suspend fun videosWithoutDuration(): List<VideoRef>
-    @Query("SELECT id, uri FROM videos WHERE durationMs = 0 AND folderUri = :folder") suspend fun videosWithoutDurationIn(folder: String): List<VideoRef>
+    @Query("SELECT id, uri FROM videos WHERE (durationMs = 0 OR (videoHeight = 0 AND durationMs > 0))") suspend fun videosWithoutDuration(): List<VideoRef>
+    @Query("SELECT id, uri FROM videos WHERE (durationMs = 0 OR (videoHeight = 0 AND durationMs > 0)) AND folderUri = :folder") suspend fun videosWithoutDurationIn(folder: String): List<VideoRef>
     @Query("UPDATE videos SET durationMs = :d WHERE id = :id") suspend fun setDuration(id: Long, d: Long)
+    @Query("UPDATE videos SET durationMs = :d, videoHeight = :h WHERE id = :id") suspend fun setDurationAndHeight(id: Long, d: Long, h: Int)
 
     // Stash (performers imported from the user's Stash library)
     @Query(
@@ -292,7 +294,7 @@ interface LibraryDao {
 @Database(
     entities = [LibraryFolder::class, Title::class, Video::class, Progress::class, Channel::class, SmbServer::class, Playlist::class,
         StashScene::class, StashPerformer::class, StashLink::class, Program::class],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class AppDb : RoomDatabase() {
@@ -302,7 +304,7 @@ abstract class AppDb : RoomDatabase() {
         @Volatile private var inst: AppDb? = null
         fun get(ctx: Context): AppDb = inst ?: synchronized(this) {
             inst ?: Room.databaseBuilder(ctx.applicationContext, AppDb::class.java, "library.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .build().also { inst = it }
         }
     }
@@ -323,6 +325,11 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("ALTER TABLE `channels` ADD COLUMN `lastPlayed` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `channels` ADD COLUMN `tvgId` TEXT")
         db.execSQL("CREATE TABLE IF NOT EXISTS `playlists` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `url` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, `groupList` TEXT NOT NULL)")
+    }
+}
+val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `videos` ADD COLUMN `videoHeight` INTEGER NOT NULL DEFAULT 0")
     }
 }
 val MIGRATION_9_10 = object : Migration(9, 10) {

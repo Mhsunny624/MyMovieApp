@@ -31,8 +31,8 @@ object Durations {
                     todo.map { v ->
                         async {
                             gate.withPermit {
-                                val d = read(ctx, v.uri)
-                                if (d != 0L) dao.setDuration(v.id, d)   // 0 = share offline etc., try again later
+                                val (d, h) = read(ctx, v.uri)
+                                if (d != 0L) dao.setDurationAndHeight(v.id, d, h)   // 0 = share offline etc., try again later
                             }
                         }
                     }.awaitAll()
@@ -43,16 +43,21 @@ object Durations {
     }
 
     /** > 0 = length in ms, -1 = file has no readable length, 0 = couldn't open it right now. */
-    private fun read(ctx: Context, uri: String): Long {
+    private fun read(ctx: Context, uri: String): Pair<Long, Int> {
         val r = MediaMetadataRetriever()
         var src: MediaDataSource? = null
         return try {
             if (uri.startsWith("smb://")) src = SmbMediaSource(Uri.parse(uri)).also { r.setDataSource(it) }
             else if (uri.startsWith("ftp://")) src = FtpMediaSource(Uri.parse(uri)).also { r.setDataSource(it) }
             else r.setDataSource(ctx, Uri.parse(uri))
-            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0 } ?: -1L
+            val d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0 } ?: -1L
+            val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val hh = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            // 2.39:1 films are wide but short: judge by the wider side too (1920 wide = 1080p class)
+            val h = if (w <= 0 && hh <= 0) -1 else maxOf(hh, w * 9 / 16)
+            d to h
         } catch (e: Exception) {
-            0L
+            0L to 0
         } finally {
             try { r.release() } catch (_: Exception) {}
             src?.close()

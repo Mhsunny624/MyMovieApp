@@ -67,7 +67,7 @@ private fun buildShelf(titles: List<Title>, allVideos: List<Video>, prog: List<P
         }
         LibraryItem(
             t, vs.size, vs.all { pm[it.uri]?.isWatched() == true }, target.id, target.uri, target.durationMs,
-            progress = inProg?.let { it.positionMs.toFloat() / it.durationMs } ?: 0f, lastWatched = lw, nextUp = nextUp, badge = com.mymovieapp.app.data.qualityBadge(vs.map { it.fileName })
+            progress = inProg?.let { it.positionMs.toFloat() / it.durationMs } ?: 0f, lastWatched = lw, nextUp = nextUp, badge = com.mymovieapp.app.data.qualityBadge(vs.map { it.fileName }, vs.map { it.videoHeight })
         )
     }
 

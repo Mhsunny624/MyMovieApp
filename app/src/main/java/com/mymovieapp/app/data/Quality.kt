@@ -1,7 +1,9 @@
 package com.mymovieapp.app.data
 
 /** A short label like "4K · HDR" worked out from file names (no need to open the files). */
-fun qualityBadge(names: List<String>): String? {
+fun qualityBadge(names: List<String>, heights: List<Int> = emptyList()): String? {
+    val hMax = heights.maxOrNull() ?: 0
+    val res = when { hMax >= 2000 -> "4K"; hMax >= 1000 -> "1080p"; hMax >= 700 -> "720p"; hMax > 0 -> "SD"; else -> null }
     var best: String? = null
     var bestScore = 0
     for (n0 in names) {
@@ -17,5 +19,7 @@ fun qualityBadge(names: List<String>): String? {
         val score = (if (k4) 4 else 0) + (if (dv) 2 else if (hdr) 1 else 0) + (if (atmos) 1 else 0)
         if (parts.isNotEmpty() && score > bestScore) { bestScore = score; best = parts.joinToString(" · ") }
     }
-    return best
+    if (res == null) return best
+    val tags = best?.split(" · ")?.filter { it != "4K" }.orEmpty()
+    return (listOf(res) + tags).joinToString(" · ")
 }
