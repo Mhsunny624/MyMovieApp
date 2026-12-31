@@ -859,6 +859,19 @@ fun StorageScreen(vm: LibraryViewModel, nav: NavController) {
             },
             modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)
         ) { Text("Copy app log") }
+        var logText by remember { mutableStateOf<String?>(null) }
+        OutlinedButton(
+            onClick = { scope.launch { logText = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.mymovieapp.app.data.AppLog.build(ctx) } } },
+            modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)
+        ) { Text("View app log") }
+        logText?.let { t ->
+            AlertDialog(
+                onDismissRequest = { logText = null },
+                title = { Text("App log") },
+                text = { Text(t, style = MaterialTheme.typography.bodySmall, modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) },
+                confirmButton = { TextButton(onClick = { logText = null }) { Text("Close") } }
+            )
+        }
         Button(
             onClick = { scope.launch { dups = vm.findDuplicates() } },
             shape = RoundedCornerShape(16.dp)

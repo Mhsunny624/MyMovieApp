@@ -24,7 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 /** Value of the source filter that means "videos picked one by one, not from a folder". */
 const val LOOSE_SOURCE = "\u0000loose"
-data class LibraryItem(val title: Title, val files: Int, val watched: Boolean, val videoId: Long = 0, val videoUri: String? = null, val durationMs: Long = 0, val progress: Float = 0f, val lastWatched: Long = 0)
+data class LibraryItem(val title: Title, val files: Int, val watched: Boolean, val videoId: Long = 0, val videoUri: String? = null, val durationMs: Long = 0, val progress: Float = 0f, val lastWatched: Long = 0, val nextUp: Boolean = false)
 data class Shelf(val items: List<LibraryItem> = emptyList())
 data class PlaylistDraft(val name: String, val url: String, val channels: List<Channel>, val groups: List<Pair<String, Int>>)
 /** mode: 0 all, 1 favourites, 2 recent, 3 one group */
@@ -52,12 +52,22 @@ private fun buildShelf(titles: List<Title>, allVideos: List<Video>, prog: List<P
 
     val items = titles.mapNotNull { t ->
         val vs = byTitle[t.id] ?: return@mapNotNull null
-        val first = vs.sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }, { it.fileName })).first()
+        val sorted = vs.sortedWith(compareBy({ it.season ?: 0 }, { it.episode ?: 0 }, { it.fileName }))
+        val first = sorted.first()
         // The video of this title that was watched last and not finished: drives "Continue watching" and the bar on the poster.
-        val inProg = vs.mapNotNull { pm[it.uri] }.filter { !it.isWatched() && it.positionMs > 5000 && it.durationMs > 0 }.maxByOrNull { it.updatedAt }
+        val inProgV = sorted.mapNotNull { v -> pm[v.uri]?.takeIf { !it.isWatched() && it.positionMs > 5000 && it.durationMs > 0 }?.let { v to it } }.maxByOrNull { it.second.updatedAt }
+        val inProg = inProgV?.second
+        var target = inProgV?.first ?: first
+        var nextUp = false
+        var lw = inProg?.updatedAt ?: 0L
+        if (inProg == null && t.isSeries) {
+            // finished an episode and the next one isn't started: offer it as "Next up"
+            val li = sorted.indexOfLast { pm[it.uri]?.isWatched() == true }
+            if (li >= 0 && li < sorted.lastIndex) { target = sorted[li + 1]; nextUp = true; lw = pm[sorted[li].uri]?.updatedAt ?: 0L }
+        }
         LibraryItem(
-            t, vs.size, vs.all { pm[it.uri]?.isWatched() == true }, first.id, first.uri, first.durationMs,
-            progress = inProg?.let { it.positionMs.toFloat() / it.durationMs } ?: 0f, lastWatched = inProg?.updatedAt ?: 0L
+            t, vs.size, vs.all { pm[it.uri]?.isWatched() == true }, target.id, target.uri, target.durationMs,
+            progress = inProg?.let { it.positionMs.toFloat() / it.durationMs } ?: 0f, lastWatched = lw, nextUp = nextUp
         )
     }
 
@@ -1893,6 +1903,8 @@ PlayRequest(clean, c.name, CastState.starts.remove(c.url) ?: 0L, null, null, nul
             } else dao.clearProgressOf(videos.map { it.uri })
         }
     }
+
+    suspend fun trailerKey(t: Title): String? = t.tmdbId?.let { tmdb.trailerKey(t.kind, it) }
 
     /** Titles in your library that TMDB recommends for this one. */
     suspend fun similarInLibrary(t: Title): List<LibraryItem> {

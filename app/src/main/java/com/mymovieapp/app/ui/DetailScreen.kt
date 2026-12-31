@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -110,6 +111,18 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
                 }
                 IconButton(onClick = { vm.setWatched(videos, !allWatched) }) {
                     Icon(Icons.Filled.CheckCircle, if (allWatched) "Mark unwatched" else "Mark watched", tint = if (allWatched) Accent else Color.White)
+                }
+                if (t.tmdbId != null) {
+                    val ctxT = androidx.compose.ui.platform.LocalContext.current
+                    val scopeT = rememberCoroutineScope()
+                    IconButton(onClick = {
+                        scopeT.launch {
+                            val k = vm.trailerKey(t)
+                            if (k == null) android.widget.Toast.makeText(ctxT, "No trailer found", android.widget.Toast.LENGTH_SHORT).show()
+                            else try { ctxT.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/watch?v=$k")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            catch (_: Throwable) { android.widget.Toast.makeText(ctxT, "No app to play the trailer", android.widget.Toast.LENGTH_SHORT).show() }
+                        }
+                    }) { Icon(Icons.Filled.Movie, "Trailer") }
                 }
                 IconButton(onClick = { matchOpen = true }) { Icon(Icons.Filled.Edit, "Fix match") }
                 if (!t.isSeries && videos.size == 1) {

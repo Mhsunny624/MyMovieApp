@@ -63,6 +63,14 @@ class Tmdb(private val keyProvider: () -> String) {
         }
     }
 
+    /** YouTube key of the best trailer, if TMDB has one. */
+    suspend fun trailerKey(kind: String, id: Int): String? {
+        val tv = kind == "series"
+        val arr = call("${if (tv) "tv" else "movie"}/$id/videos")?.optJSONArray("results") ?: return null
+        val l = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.str("site") == "YouTube" }
+        return (l.firstOrNull { it.str("type") == "Trailer" } ?: l.firstOrNull())?.str("key")
+    }
+
     /** TMDB ids of films or shows like this one. */
     suspend fun similar(kind: String, id: Int): List<Int> {
         val tv = kind == "series"

@@ -195,7 +195,7 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     }
     // Home extras above the grid (only when nothing is searched or filtered): a banner and "Continue watching".
     val homeOn = query.isBlank() && filt == Filt.ALL && decade == 0 && all.isNotEmpty()
-    val contAll = remember(all) { all.filter { it.progress > 0f && !it.watched }.sortedByDescending { it.lastWatched }.take(15) }
+    val contAll = remember(all) { all.filter { (it.progress > 0f || it.nextUp) && !it.watched }.sortedByDescending { it.lastWatched }.take(15) }
     val resumeHero = contAll.isNotEmpty()
     val heroItem = if (!homeOn) null else contAll.firstOrNull() ?: all.maxByOrNull { it.title.addedAt }
     val contRow = if (resumeHero) contAll.drop(1) else contAll

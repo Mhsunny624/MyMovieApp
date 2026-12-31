@@ -189,6 +189,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     val showBar = type != "channel" || (seekable && lenMs > 30_000L)
     var dragFrac by remember { mutableStateOf<Float?>(null) }
     var tvPrevMs by remember { mutableStateOf<Long?>(null) }
+    }
     LaunchedEffect(tvPrevMs) { if (tvPrevMs != null) { kotlinx.coroutines.delay(1500); tvPrevMs = null } }
     var audioList by remember { mutableStateOf<List<VlcTrack>>(emptyList()) }
     var spuList by remember { mutableStateOf<List<VlcTrack>>(emptyList()) }
@@ -211,6 +212,15 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     var shuffle by remember { mutableStateOf(vm.prefs.shuffle.value) }
     var resizeMode by remember { mutableIntStateOf(vm.prefs.videoResize.value) }
     var swipeLabel by remember { mutableStateOf<String?>(null) }
+    var sleepMode by remember { mutableIntStateOf(0) }          // 0 off, 15/30/60 minutes, -1 end of this video
+    val sleepNow by rememberUpdatedState(sleepMode)
+    LaunchedEffect(sleepMode) {
+        if (sleepMode > 0) {
+            kotlinx.coroutines.delay(sleepMode * 60_000L)
+            try { mp.pause() } catch (_: Throwable) {}
+            swipeLabel = "Sleep timer: paused"
+            sleepMode = 0
+        }
     var castFor by remember { mutableStateOf<com.mymovieapp.app.LibraryViewModel.CastItem?>(null) }
     // Handoff: the video plays on the TV and this screen is its remote. The session outlives this screen so next / previous keep casting.
     var castTv by remember { mutableStateOf(if (tv) null else CastSession.tv) }
@@ -620,7 +630,8 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                     else {
                         saveNow(true)
                         val next = if (shuffleNow) (reqNow?.pool?.randomOrNull() ?: reqNow?.nextId) else reqNow?.nextId
-                        if (next != null && autoplayNow) {
+                        if (sleepNow == -1) { sleepMode = 0; swipeLabel = "Sleep timer: stopped" }
+                        else if (next != null && autoplayNow) {
                             keepPlayerWindow = true
                             nav.navigate("player/$type/$next") { popUpTo("player/{type}/{id}") { inclusive = true } }
                         }
@@ -1235,6 +1246,9 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                     if (showBar) {
                         IconButton(onClick = { seekTo(posMs + 10_000); bump() }, modifier = fh) { Icon(Icons.Filled.Forward10, "Forward 10 s", tint = Color.White) }
                         if (type != "channel") TextButton(onClick = { seekTo(posMs + 85_000); bump() }, modifier = fh) { Text("+85s", color = Color.White, fontWeight = FontWeight.Bold) }
+                    }
+                    TextButton(onClick = { sleepMode = when (sleepMode) { 0 -> 15; 15 -> 30; 30 -> 60; 60 -> -1; else -> 0 }; bump() }, modifier = fh) {
+                        Text(when (sleepMode) { 0 -> "Sleep"; -1 -> "Sleep: end"; else -> "Sleep ${sleepMode}m" }, color = if (sleepMode != 0) Accent else Color(0x99FFFFFF), fontWeight = FontWeight.Bold)
                     }
                     if (type == "channel" && ChannelHistory.prev != null && ChannelHistory.prev != id) TextButton(onClick = { ChannelHistory.prev?.let(goTo); bump() }, modifier = fh) { Text("Last", color = Color.White, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { doNext(); bump() }, enabled = hasNext, modifier = fh) {

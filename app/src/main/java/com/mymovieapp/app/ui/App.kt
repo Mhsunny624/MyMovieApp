@@ -51,6 +51,27 @@ fun LibraryApp(vm: LibraryViewModel = viewModel()) {
         onDispose { nav.removeOnDestinationChangedListener(l) }
     }
     val isPlayer = route?.startsWith("player") == true
+    val updCtx = androidx.compose.ui.platform.LocalContext.current
+    var updateAvail by remember { mutableStateOf(false) }
+    var updateOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(7000)
+        val sp = updCtx.getSharedPreferences("updater", android.content.Context.MODE_PRIVATE)
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - sp.getLong("last", 0L) > 12 * 3600_000L) try {
+            val r = com.mymovieapp.app.data.Updater.latest()
+            sp.edit().putLong("last", nowMs).apply()
+            if (r != null && r.code > com.mymovieapp.app.data.Updater.current(updCtx).code) updateAvail = true
+        } catch (_: Throwable) { }
+    }
+    if (updateAvail && !isPlayer) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { updateAvail = false },
+        title = { androidx.compose.material3.Text("Update available") },
+        text = { androidx.compose.material3.Text("A newer version of MyMovieApp is ready to download.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { updateAvail = false; updateOpen = true }) { androidx.compose.material3.Text("Update now") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { updateAvail = false }) { androidx.compose.material3.Text("Later") } }
+    )
+    if (updateOpen) UpdateDialog { updateOpen = false }
     val deepPlay by vm.deepPlay.collectAsStateWithLifecycle()
     LaunchedEffect(deepPlay) {
         val id = deepPlay ?: return@LaunchedEffect
