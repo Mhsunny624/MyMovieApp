@@ -151,7 +151,7 @@ fun VlcSubtitleDialog(
                                     color = Muted, style = MaterialTheme.typography.labelSmall
                                 )
                             }
-                            if (busyThis) WavySpinner(Modifier.size(22.dp))
+                            if (busyThis) MorphSpinner(Modifier.size(28.dp))
                             else Icon(Icons.Filled.Download, "Download", tint = Muted)
                         }
                     }

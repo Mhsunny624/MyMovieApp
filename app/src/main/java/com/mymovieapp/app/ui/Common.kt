@@ -141,7 +141,7 @@ fun Poster(url: String?, name: String, modifier: Modifier = Modifier, thumbFor: 
         tr.animateFloat(0.04f, 0.14f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "p").value
     } else 0f
     Box(
-        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(CardBg).background(Color.White.copy(alpha = pulse)),
+        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(16.dp)).background(CardBg).background(Color.White.copy(alpha = pulse)),
         contentAlignment = Alignment.Center
     ) {
         if (url != null) {
@@ -167,7 +167,7 @@ fun PosterCard(item: LibraryItem, onClick: () -> Unit, modifier: Modifier = Modi
     val tvKeys = LocalIsTv.current
     val haptic = LocalHapticFeedback.current
     val buzzLong: (() -> Unit)? = onLongClick?.let { f -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); f() } }
-    Column(modifier.rememberFocus("t${item.title.id}").focusHighlight().tvLongPress(onLongClick).combinedClickable(onClick = onClick, onLongClick = if (tvKeys) null else buzzLong).padding(4.dp)) {
+    Column(modifier.rememberFocus("t${item.title.id}").pressBounce().focusHighlight().tvLongPress(onLongClick).combinedClickable(onClick = onClick, onLongClick = if (tvKeys) null else buzzLong).padding(4.dp)) {
         Box {
             Poster(item.title.posterUrl, item.title.name, Modifier.fillMaxWidth(), thumbFor = item.videoUri)
             if (item.watched) {
@@ -219,7 +219,7 @@ fun PosterPreview(vm: LibraryViewModel, nav: androidx.navigation.NavController, 
         value = if (t.posterUrl == null && item.videoUri != null) Thumbs.get(ctx, item.videoUri) else null
     }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(modifier = Modifier.okGuard(), shape = RoundedCornerShape(24.dp), color = CardBg) {
+        Surface(modifier = Modifier.okGuard(), shape = RoundedCornerShape(28.dp), color = CardBg) {
         OkGuardWindow()
             Column(
                 Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
@@ -432,7 +432,7 @@ private fun androidx.compose.ui.graphics.Outline.toRingPath(): androidx.compose.
  * TV focus style, used by every focusable item: an accent ring (thicker on small items), a slight zoom,
  * and a lighter fill on rows and buttons. It reacts to D-pad focus of the next focusable in the chain.
  */
-fun Modifier.focusHighlight(shape: Shape = RoundedCornerShape(12.dp), ring: Color = Accent, fill: Boolean = true): Modifier =
+fun Modifier.focusHighlight(shape: Shape = RoundedCornerShape(16.dp), ring: Color = Accent, fill: Boolean = true): Modifier =
     this.then(FocusRingMarker).then(composed {
         var focused by remember { mutableStateOf(false) }
         val tvNow = LocalIsTv.current
@@ -660,4 +660,31 @@ fun WavySpinner(modifier: Modifier = Modifier, color: Color = Accent) {
 fun WavyBar(modifier: Modifier = Modifier, progress: (() -> Float)? = null, color: Color = Accent) {
     if (progress == null) androidx.compose.material3.LinearWavyProgressIndicator(modifier = modifier, color = color, trackColor = color.copy(alpha = 0.22f))
     else androidx.compose.material3.LinearWavyProgressIndicator(progress = progress, modifier = modifier, color = color, trackColor = color.copy(alpha = 0.22f))
+}
+
+
+/** A small springy dip while a finger is down, then a bounce back. Doesn't take the touch, so clicks still work. */
+fun Modifier.pressBounce(): Modifier = composed {
+    var down by remember { mutableStateOf(false) }
+    val sc by androidx.compose.animation.core.animateFloatAsState(
+        if (down) 0.94f else 1f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f), label = "pressBounce"
+    )
+    this
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                down = true
+                waitForUpOrCancellation()
+                down = false
+            }
+        }
+        .graphicsLayer { scaleX = sc; scaleY = sc }
+}
+
+/** Google's morphing-shape loading indicator (Material 3 Expressive), for short waits. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun MorphSpinner(modifier: Modifier = Modifier, color: Color = Accent) {
+    androidx.compose.material3.LoadingIndicator(modifier = modifier, color = color)
 }
