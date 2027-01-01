@@ -53,7 +53,7 @@ jobs:
           gradle :app:assembleRelease --no-daemon --stacktrace > "$RUNNER_TEMP/build.log" 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
-            grep -E '^e: |error:|FAILED|What went wrong' -A2 "$RUNNER_TEMP/build.log" | head -40 | while IFS= read -r l; do echo "::error::${l:0:300}"; done
+            grep -E '^e: |error:|FAILED|What went wrong|Dependency |requires|compileSdk|AGP|Android Gradle' -A3 "$RUNNER_TEMP/build.log" | head -60 | while IFS= read -r l; do echo "::error::${l:0:300}"; done
           fi
           tail -5 "$RUNNER_TEMP/build.log"
           exit $rc
