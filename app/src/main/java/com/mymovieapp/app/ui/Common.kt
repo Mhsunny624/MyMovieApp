@@ -134,14 +134,20 @@ fun Poster(url: String?, name: String, modifier: Modifier = Modifier, thumbFor: 
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Thumbs.cached(ctx, thumbFor) }
         }
     }
+    var imgLoading by remember(url) { mutableStateOf(url != null) }
+    val pulse = if (imgLoading) {
+        val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "posterShimmer")
+        tr.animateFloat(0.04f, 0.14f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "p").value
+    } else 0f
     Box(
-        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(CardBg),
+        modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(CardBg).background(Color.White.copy(alpha = pulse)),
         contentAlignment = Alignment.Center
     ) {
         if (url != null) {
             AsyncImage(
                 model = ImageRequest.Builder(ctx).data(url).crossfade(250).build(),
-                contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
+                contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                onState = { st -> imgLoading = st is coil.compose.AsyncImagePainter.State.Loading || st is coil.compose.AsyncImagePainter.State.Empty }
             )
         } else if (thumb != null) {
             AsyncImage(model = thumb, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -428,6 +434,7 @@ private fun androidx.compose.ui.graphics.Outline.toRingPath(): androidx.compose.
 fun Modifier.focusHighlight(shape: Shape = RoundedCornerShape(12.dp), ring: Color = Accent, fill: Boolean = true): Modifier =
     this.then(FocusRingMarker).then(composed {
         var focused by remember { mutableStateOf(false) }
+        val tvNow = LocalIsTv.current
         val p by androidx.compose.animation.core.animateFloatAsState(
             if (focused) 1f else 0f,
             // On TV the highlight jumps at once: a fade leaves the old and new item both lit for a moment (looks like ghosting).
@@ -438,14 +445,14 @@ fun Modifier.focusHighlight(shape: Shape = RoundedCornerShape(12.dp), ring: Colo
             .onFocusChanged { focused = it.hasFocus }
             .graphicsLayer {
                 val big = size.width > 300.dp.toPx()
-                val s = 1f + (if (big) 0f else 0.06f) * p
+                val s = 1f + (if (big) 0f else if (tvNow) 0.09f else 0.06f) * p
                 scaleX = s; scaleY = s
             }
             .drawWithContent {
                 drawContent()
                 if (p > 0.01f) {
                     val small = minOf(size.width, size.height) < 64.dp.toPx()
-                    val w = (if (small) 4.dp else 3.dp).toPx()
+                    val w = (if (small) 4.dp else if (tvNow) 4.dp else 3.dp).toPx()
                     if (fill && size.height < 110.dp.toPx()) {
                         drawPath(shape.createOutline(size, layoutDirection, this).toRingPath(), Color.White.copy(alpha = 0.12f * p))
                     }

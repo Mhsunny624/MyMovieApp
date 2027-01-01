@@ -25,7 +25,7 @@ import okhttp3.Request
 /** Value of the source filter that means "videos picked one by one, not from a folder". */
 const val LOOSE_SOURCE = "\u0000loose"
 data class LibraryItem(val title: Title, val files: Int, val watched: Boolean, val videoId: Long = 0, val videoUri: String? = null, val durationMs: Long = 0, val progress: Float = 0f, val lastWatched: Long = 0, val nextUp: Boolean = false, val badge: String? = null)
-data class Shelf(val items: List<LibraryItem> = emptyList())
+data class Shelf(val items: List<LibraryItem> = emptyList(), val loaded: Boolean = false)
 data class PlaylistDraft(val name: String, val url: String, val channels: List<Channel>, val groups: List<Pair<String, Int>>)
 /** mode: 0 all, 1 favourites, 2 recent, 3 one group */
 data class LiveFilter(val mode: Int = 0, val group: String = "", val query: String = "")
@@ -71,7 +71,7 @@ private fun buildShelf(titles: List<Title>, allVideos: List<Video>, prog: List<P
         )
     }
 
-    return Shelf(items)
+    return Shelf(items, loaded = true)
 }
 
 class LibraryViewModel(app: Application) : AndroidViewModel(app) {

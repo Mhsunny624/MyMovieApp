@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -152,10 +153,13 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     val shelf by vm.shelf.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val thumbMsg by vm.thumbProgress.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var sort by rememberSaveable { mutableStateOf(SortBy.RECENT) }
-    var filt by rememberSaveable { mutableStateOf(Filt.ALL) }
-    var decade by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(vm.prefs.uiInt("tab", 0)) }
+    var sort by rememberSaveable { mutableStateOf(SortBy.values().getOrElse(vm.prefs.uiInt("sort", 0)) { SortBy.RECENT }) }
+    var filt by rememberSaveable { mutableStateOf(Filt.values().getOrElse(vm.prefs.uiInt("filt", 0)) { Filt.ALL }) }
+    var decade by rememberSaveable { mutableIntStateOf(vm.prefs.uiInt("decade", 0)) }
+    LaunchedEffect(tab, sort, filt, decade) {
+        vm.prefs.setUiInt("tab", tab); vm.prefs.setUiInt("sort", sort.ordinal); vm.prefs.setUiInt("filt", filt.ordinal); vm.prefs.setUiInt("decade", decade)
+    }
     val gridState = rememberLazyGridState()
     val tv = LocalIsTv.current
     val pullState = rememberPullToRefreshState()
@@ -166,15 +170,27 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     LaunchedEffect(hasPerformers) { if (!hasPerformers && tab == 3) tab = 0 }
 
     val maxTab = if (hasPerformers) 3 else 2
-    val scrollMem = remember { HashMap<Int, Int>() }
-    var restoring by remember { mutableStateOf(false) }
+    // Scroll spot per tab: kept for the whole app run (so Back from a title returns to the same place) and saved for the next launch.
+    val scrollMem = remember { LibScroll.load(vm.prefs) }
+    var restoring by remember { mutableStateOf(true) }
     val tabNow by rememberUpdatedState(tab)
-    LaunchedEffect(Unit) { snapshotFlow { gridState.firstVisibleItemIndex }.collect { if (!restoring) scrollMem[tabNow] = it } }
+    LaunchedEffect(Unit) {
+        snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }.collect { pos ->
+            if (restoring) return@collect
+            scrollMem[tabNow] = pos
+            kotlinx.coroutines.delay(500)
+            LibScroll.save(vm.prefs, scrollMem)
+        }
+    }
     LaunchedEffect(tab) {
         restoring = true
-        val target = scrollMem[tab] ?: 0
-        kotlinx.coroutines.delay(60)
-        try { gridState.scrollToItem(target) } catch (_: Throwable) {}
+        val (idx, off) = scrollMem[tab] ?: (0 to 0)
+        if (idx > 0) {
+            // wait until the list has filled in far enough, then jump
+            kotlinx.coroutines.withTimeoutOrNull(4000) { snapshotFlow { gridState.layoutInfo.totalItemsCount }.first { it > idx } }
+        }
+        try { gridState.scrollToItem(idx, off) } catch (_: Throwable) {}
+        kotlinx.coroutines.delay(150)
         restoring = false
     }
 
@@ -313,7 +329,16 @@ trailingIcon = {
             if (decades.size > 1) MenuChip(if (decade == 0) "Year" else "${decade}s", Icons.Filled.DateRange, listOf(0) + decades, { if (it == 0) "Any year" else "${it}s" }) { decade = it }
         }
         thumbMsg?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 20.dp)) }
-        if (all.isEmpty() && query.isBlank() && shelf.items.isEmpty()) {
+        if (!shelf.loaded && shelf.items.isEmpty()) {
+            val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "libLoading")
+            val a by tr.animateFloat(0.04f, 0.14f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = GridCells.Adaptive(if (tv) 115.dp else 90.dp), userScrollEnabled = false,
+                contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                items(12) { Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(CardBg).background(Color.White.copy(alpha = a))) }
+            }
+        } else if (all.isEmpty() && query.isBlank() && shelf.items.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Welcome to MyMovieApp", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                 Text("Start by adding a folder of videos, or a network share. Posters appear once you add a free TMDB key.", color = Muted)
@@ -321,11 +346,17 @@ trailingIcon = {
                 androidx.compose.material3.OutlinedButton(onClick = { nav.navigate("settings/livetv") }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().focusHighlight(RoundedCornerShape(16.dp))) { Text("Add Live TV playlist") }
             }
         } else if (list.isEmpty()) {
-            Text(
-                if (all.isEmpty()) "No ${if (wantSeries) "series" else "films"} yet. Add a folder in Settings."
-                else if (query.isNotBlank()) "No matches for \"${query.trim()}\"." else "Nothing matches this filter.",
-                color = Muted, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(20.dp)
-            )
+            Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    if (all.isEmpty()) "No ${if (wantSeries) "series" else "films"} yet. Add a folder in Settings."
+                    else if (query.isNotBlank()) "No matches for \"${query.trim()}\"." else "Nothing matches this filter.",
+                    color = Muted, style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+                if (all.isNotEmpty()) androidx.compose.material3.OutlinedButton(
+                    onClick = { query = ""; filt = Filt.ALL; decade = 0 }, shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.focusHighlight(RoundedCornerShape(16.dp))
+                ) { Text("Clear search and filters") }
+            }
         } else {
             val gridBody: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
                 LazyVerticalGrid(
@@ -407,5 +438,24 @@ trailingIcon = {
         }
         }
     }
+    }
+}
+
+
+/** Remembers where each tab was scrolled to (index, pixel offset): for the app run, and saved for the next launch. */
+object LibScroll {
+    private var mem: HashMap<Int, Pair<Int, Int>>? = null
+    fun load(p: com.mymovieapp.app.data.Prefs): HashMap<Int, Pair<Int, Int>> {
+        mem?.let { return it }
+        val m = HashMap<Int, Pair<Int, Int>>()
+        p.uiStr("scroll")?.split(";")?.forEach { e ->
+            val a = e.split(",").mapNotNull { it.toIntOrNull() }
+            if (a.size == 3) m[a[0]] = a[1] to a[2]
+        }
+        mem = m
+        return m
+    }
+    fun save(p: com.mymovieapp.app.data.Prefs, m: Map<Int, Pair<Int, Int>>) {
+        p.setUiStr("scroll", m.entries.joinToString(";") { "${it.key},${it.value.first},${it.value.second}" })
     }
 }

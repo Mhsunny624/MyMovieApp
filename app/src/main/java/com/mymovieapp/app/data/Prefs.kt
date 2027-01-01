@@ -39,6 +39,11 @@ class Prefs(ctx: Context) {
     fun setNightMode(v: Boolean) { nightMode.value = v; sp.edit().putBoolean("nightMode", v).apply() }
     val frameMatch = MutableStateFlow(sp.getBoolean("frameMatch", true))   // TV: switch the screen to the film's frame rate
     fun setFrameMatch(v: Boolean) { frameMatch.value = v; sp.edit().putBoolean("frameMatch", v).apply() }
+    /** Small remembered screen state (last tab, sort, scroll spot) so the app reopens where you left it. */
+    fun uiInt(k: String, d: Int): Int = sp.getInt("ui|$k", d)
+    fun setUiInt(k: String, v: Int) { sp.edit().putInt("ui|$k", v).apply() }
+    fun uiStr(k: String): String? = sp.getString("ui|$k", null)
+    fun setUiStr(k: String, v: String) { sp.edit().putString("ui|$k", v).apply() }
     fun setAutoRescan(v: Boolean) { autoRescan.value = v; sp.edit().putBoolean("autoRescan", v).apply() }
     val autoThumbs = MutableStateFlow(sp.getBoolean("autoThumbs", false))   // make video stills in the background after a scan
     val hwDecoder = MutableStateFlow(sp.getBoolean("hwDecoder", false))   // thumbnails: use the device's own video chip
