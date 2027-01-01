@@ -22,7 +22,7 @@ fun signProp(name: String, env: String): String? = keyProps.getProperty(name) ?:
 
 android {
     namespace = "com.mymovieapp.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.mymovieapp.app"
