@@ -36,12 +36,12 @@ adb shell "run-as $PKG ls -l cache/updates" >> $OUT/report.txt 2>&1
 adb shell am start -n $PKG/.MainActivity -a android.intent.action.VIEW -d "content://$PKG.fileprovider/updates/Sample.Show.S01E01.mp4" -t video/mp4 >> $OUT/report.txt 2>&1
 sleep 10; tap "Got it"; sleep 8; shot p_00_playing
 adb shell input tap 1200 540; sleep 1; shot p_01_controls
-for P in Vivid Cinema "Dark room" Lively Normal; do
+opendd(){ for k in 1 2 3; do tap "Picture" && return 0; adb shell input tap 1200 540; sleep 1; done; return 1; }
+for P in Normal Vivid Cinema "Dark room" Lively; do
   n=$(echo $P|tr -d ' ')
-  adb shell input tap 1200 540; sleep 1
-  tap "Picture" || { adb shell input tap 1200 540; sleep 1; tap "Picture"; }
+  opendd
   tap "$P"
-  sleep 9; shot "p_preset_$n"
+  sleep 14; shot "p_preset_$n"
 done
 adb logcat -d > $OUT/logcat.txt
 grep -iE "vlc|adjust|videofilter|mediacodec|avcodec" $OUT/logcat.txt | tail -60 > $OUT/vlc_lines.txt
@@ -52,7 +52,7 @@ from PIL import Image
 for f in sorted(glob.glob('emu-out/p_*.png')):
     im=Image.open(f).convert('RGB'); w,h=im.size
     out=[]
-    for name,(x0,x1) in (('red',(.12,.20)),('green',(.27,.33)),('blue',(.55,.60))):
+    for name,(x0,x1) in (('left',(.18,.30)),('right',(.66,.78))):
         c=im.crop((int(w*x0),int(h*.30),int(w*x1),int(h*.60))).resize((20,20))
         px=list(c.getdata()); n=len(px)
         out.append('%s=(%.0f,%.0f,%.0f)'%(name,sum(p[0] for p in px)/n,sum(p[1] for p in px)/n,sum(p[2] for p in px)/n))
