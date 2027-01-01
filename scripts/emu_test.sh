@@ -37,14 +37,14 @@ adb shell am start -n $PKG/.MainActivity -a android.intent.action.VIEW -d "conte
 sleep 10; tap "Got it"; sleep 8; shot p_00_playing
 adb shell input tap 1200 540; sleep 1; shot p_01_controls
 opendd(){ for k in 1 2 3; do tap "Picture" && return 0; adb shell input tap 1200 540; sleep 1; done; return 1; }
-for P in Normal Vivid Cinema "Dark room" Lively; do
+for P in Normal "Dark room" Vivid; do
   n=$(echo $P|tr -d ' ')
   opendd
   tap "$P"
   sleep 14; shot "p_preset_$n"
 done
 adb logcat -d > $OUT/logcat.txt
-grep -iE "vlc|adjust|videofilter|mediacodec|avcodec" $OUT/logcat.txt | tail -60 > $OUT/vlc_lines.txt
+grep -E "PICFILTER" $OUT/logcat.txt | tee -a $OUT/report.txt; grep -iE "vlc|adjust|videofilter|mediacodec|avcodec" $OUT/logcat.txt | tail -60 > $OUT/vlc_lines.txt
 pip install pillow >/dev/null 2>&1
 python3 - <<'P' | tee -a $OUT/report.txt
 import glob,os
