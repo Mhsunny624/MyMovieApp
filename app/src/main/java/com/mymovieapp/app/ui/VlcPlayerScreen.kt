@@ -539,6 +539,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
         }
         repeat(20) {
             val tv = find(layoutRef)
+            android.util.Log.i("PICFILTER", "picture=${picture.label} textureView=${tv != null} layout=${layoutRef != null}")
             if (tv != null) {
                 if (picture == PicturePreset.NORMAL) tv.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
                 else tv.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(picture.colorMatrix()) })
