@@ -55,6 +55,7 @@ jobs:
           if [ $rc -ne 0 ]; then
             grep -E '^e: |error:|FAILED|What went wrong|Dependency |requires|compileSdk|AGP|Android Gradle' -A3 "$RUNNER_TEMP/build.log" | head -60 | while IFS= read -r l; do echo "::error::${l:0:300}"; done
           fi
+          if [ $rc -ne 0 ]; then echo "::error title=buildtail::$(grep -v '^$' "$RUNNER_TEMP/build.log" | grep -iv 'warning' | tail -45 | cut -c1-220 | sed ':a;N;$!ba;s/\n/%0A/g' | cut -c1-3900)"; fi
           tail -5 "$RUNNER_TEMP/build.log"
           exit $rc
 
