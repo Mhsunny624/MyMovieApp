@@ -217,7 +217,8 @@ fun LibraryScreen(vm: LibraryViewModel, nav: NavController) {
     val contAll = remember(all) { all.filter { (it.progress > 0f || it.nextUp) && !it.watched }.sortedByDescending { it.lastWatched }.take(15) }
     val resumeHero = contAll.isNotEmpty()
     val heroItem = if (!homeOn) null else contAll.firstOrNull() ?: all.maxByOrNull { it.title.addedAt }
-    val contRow = if (resumeHero) contAll.drop(1) else contAll
+    // The banner is the latest unfinished video; the row lists the rest, and only once there are enough to be worth a row.
+    val contRow = if (resumeHero) contAll.drop(1).let { if (it.size >= 3) it else emptyList() } else contAll
     val recentRow = remember(all, heroItem, contRow) {
         val skip = (contRow.map { it.title.id } + listOfNotNull(heroItem?.title?.id)).toSet()
         all.filter { it.title.id !in skip }.sortedByDescending { it.title.addedAt }.take(15)
@@ -372,7 +373,7 @@ trailingIcon = {
                     if (homeOn) {
                         heroItem?.let { h -> item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { HeroBanner(vm, nav, h, resumeHero) } }
                         if (contRow.isNotEmpty()) {
-                            item(key = "contH", span = { GridItemSpan(maxLineSpan) }) { HomeSectionTitle("Continue watching") }
+                            item(key = "contH", span = { GridItemSpan(maxLineSpan) }) { HomeSectionTitle(if (resumeHero) "More to resume" else "Continue watching") }
                             item(key = "contR", span = { GridItemSpan(maxLineSpan) }) {
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     rowItems(contRow, key = { it.title.id }) { c -> TitleCard(vm, nav, c, Modifier.width(if (tv) 120.dp else 100.dp)) }
