@@ -677,6 +677,14 @@ fun PlaybackSettingsScreen(vm: LibraryViewModel, nav: NavController) {
     val autoplay by vm.prefs.autoplayNext.collectAsStateWithLifecycle()
 
     SettingsPage("Playback", nav) {
+        val autoPic by vm.prefs.autoPicture.collectAsStateWithLifecycle()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Auto picture", fontWeight = FontWeight.SemiBold)
+                Text("Looks at the video and picks the best picture preset (for example Dark room for dim films). You can still change it in the player.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = autoPic, onCheckedChange = { vm.prefs.setAutoPicture(it) })
+        }
         val night by vm.prefs.nightMode.collectAsStateWithLifecycle()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

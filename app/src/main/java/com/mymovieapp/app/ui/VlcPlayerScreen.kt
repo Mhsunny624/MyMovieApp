@@ -195,6 +195,9 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     var spuList by remember { mutableStateOf<List<VlcTrack>>(emptyList()) }
     var videoList by remember { mutableStateOf<List<VlcTrack>>(emptyList()) }
     var qualityMenu by remember { mutableStateOf(false) }
+    var picture by remember { mutableStateOf(PicturePreset.NORMAL) }     // this session only
+    var pictureManual by remember { mutableStateOf(false) }             // you picked one: Auto stays out of the way
+    var pictureMenu by remember { mutableStateOf(false) }
     var maxHeight by remember { mutableIntStateOf(0) }       // 0 = Auto; otherwise the tallest picture a stream may use
     var bufferSec by remember(id) { mutableIntStateOf(if (type == "channel") ChannelBuffer.get(ctx, id) else 0) }   // this channel's own extra buffer
     var bufferMenu by remember { mutableStateOf(false) }
@@ -558,6 +561,11 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
         locals = l
         try { pfd[0]?.close() } catch (_: Throwable) {}
         pfd[0] = null
+        if (type != "channel" && !pictureManual && vm.prefs.autoPicture.value) {
+            val pick = PictureAuto.choose(ctx, clean)
+            picture = pick
+            if (pick != PicturePreset.NORMAL) { swipeLabel = "Auto picture: ${pick.label}"; scope.launch { delay(2500); swipeLabel = null } }
+        }
         val src = vlcSource(clean)
         val media: Media? = try {
             if (src.scheme.equals("content", true)) {
@@ -588,6 +596,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
             media.addOption(":http-user-agent=$ua")
             (headers["Referer"] ?: headers["referer"])?.let { media.addOption(":http-referrer=$it") }
         }
+        if (type != "channel") media.applyPicture(picture)
         val startAt = if (resumeAt >= 0) resumeAt else r.resumeMs
         if (startAt > 5000) media.addOption(":start-time=${startAt / 1000}")
         if (type == "channel" && StyleRestart.key == "$type/$id" && StyleRestart.pos > 5000) {
@@ -1263,6 +1272,23 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                     }
                     TextButton(onClick = { sleepMode = when (sleepMode) { 0 -> 15; 15 -> 30; 30 -> 60; 60 -> -1; else -> 0 }; bump() }, modifier = fh) {
                         Text(when (sleepMode) { 0 -> "Sleep"; -1 -> "Sleep: end"; else -> "Sleep ${sleepMode}m" }, color = if (sleepMode != 0) Accent else Color(0x99FFFFFF), fontWeight = FontWeight.Bold)
+                    }
+                    if (type != "channel") Box {
+                        TextButton(onClick = { pictureMenu = true; bump() }, modifier = fh) {
+                            Text(if (picture != PicturePreset.NORMAL) "Picture: ${picture.label}" else "Picture", color = if (picture != PicturePreset.NORMAL) Accent else Color(0x99FFFFFF), fontWeight = FontWeight.Bold)
+                        }
+                        DropdownMenu(expanded = pictureMenu, onDismissRequest = { pictureMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(if (pictureManual) "Auto" else "Auto (on)", color = if (!pictureManual) Accent else Color.Unspecified) },
+                                onClick = { pictureMenu = false; pictureManual = false; resumeAt = posMs; attempt = 0; restartTick++ }
+                            )
+                            PicturePreset.values().forEach { p ->
+                                DropdownMenuItem(
+                                    text = { Column { Text(p.label, color = if (pictureManual && picture == p) Accent else Color.Unspecified); Text(p.hint, style = MaterialTheme.typography.labelSmall, color = Color(0x99888888)) } },
+                                    onClick = { pictureMenu = false; pictureManual = true; picture = p; resumeAt = posMs; attempt = 0; restartTick++ }
+                                )
+                            }
+                        }
                     }
                     if (type == "channel" && ChannelHistory.prev != null && ChannelHistory.prev != id) TextButton(onClick = { ChannelHistory.prev?.let(goTo); bump() }, modifier = fh) { Text("Last", color = Color.White, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { doNext(); bump() }, enabled = hasNext, modifier = fh) {

@@ -44,6 +44,8 @@ class Prefs(ctx: Context) {
     fun setUiInt(k: String, v: Int) { sp.edit().putInt("ui|$k", v).apply() }
     fun uiStr(k: String): String? = sp.getString("ui|$k", null)
     fun setUiStr(k: String, v: String) { sp.edit().putString("ui|$k", v).apply() }
+    val autoPicture = MutableStateFlow(sp.getBoolean("autoPicture", true))   // player: pick a picture preset from the video itself
+    fun setAutoPicture(v: Boolean) { autoPicture.value = v; sp.edit().putBoolean("autoPicture", v).apply() }
     fun setAutoRescan(v: Boolean) { autoRescan.value = v; sp.edit().putBoolean("autoRescan", v).apply() }
     val autoThumbs = MutableStateFlow(sp.getBoolean("autoThumbs", false))   // make video stills in the background after a scan
     val hwDecoder = MutableStateFlow(sp.getBoolean("hwDecoder", false))   // thumbnails: use the device's own video chip
