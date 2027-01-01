@@ -1,6 +1,7 @@
 package com.mymovieapp.app.data
 
 import android.content.Context
+import android.app.PendingIntent
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -134,11 +135,27 @@ object Updater {
             } catch (_: Exception) {}
             return false
         }
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apk)
-        ctx.startActivity(
-            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        try {
+            val pi = ctx.packageManager.packageInstaller
+            val params = android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setSize(apk.length())
+            if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            val id = pi.createSession(params)
+            pi.openSession(id).use { sess ->
+                apk.inputStream().use { ins -> sess.openWrite("app.apk", 0, apk.length()).use { os -> ins.copyTo(os); sess.fsync(os) } }
+                val cb = PendingIntent.getBroadcast(
+                    ctx, id, Intent(ctx, InstallResultReceiver::class.java).setPackage(ctx.packageName),
+                    PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                )
+                sess.commit(cb.intentSender)
+            }
+        } catch (_: Exception) {
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apk)
+            ctx.startActivity(
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
         return true
     }
 }
