@@ -230,7 +230,7 @@ private fun WebBrowser(vm: LibraryViewModel, nav: NavController, server: WebServ
             r == null -> Box(Modifier.fillMaxSize().focusRequester(loadFocus).focusable(), contentAlignment = Alignment.Center) {
                 // While a folder loads the remote's focus rests here, so it does not jump up to the Home tab and back.
                 LaunchedEffect(url) { if (tvUi) runCatching { loadFocus.requestFocus() } }
-                CircularProgressIndicator(color = Accent)
+                WavySpinner()
             }
             r.isFailure -> Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Couldn't open this folder.", fontWeight = FontWeight.Bold)

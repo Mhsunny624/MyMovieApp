@@ -645,3 +645,19 @@ fun Modifier.tvLongPress(onLong: (() -> Unit)?): Modifier {
         }
     }
 }
+
+
+/** Google's wavy (Material 3 Expressive) loading spinner. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun WavySpinner(modifier: Modifier = Modifier, color: Color = Accent) {
+    androidx.compose.material3.CircularWavyProgressIndicator(modifier = modifier, color = color)
+}
+
+/** Wavy progress bar: pass progress for a known amount, leave it out for "working". */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun WavyBar(modifier: Modifier = Modifier, progress: (() -> Float)? = null, color: Color = Accent) {
+    if (progress == null) androidx.compose.material3.LinearWavyProgressIndicator(modifier = modifier, color = color, trackColor = color.copy(alpha = 0.22f))
+    else androidx.compose.material3.LinearWavyProgressIndicator(progress = progress, modifier = modifier, color = color, trackColor = color.copy(alpha = 0.22f))
+}

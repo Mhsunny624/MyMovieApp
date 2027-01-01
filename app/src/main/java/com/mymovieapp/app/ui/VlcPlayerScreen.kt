@@ -969,7 +969,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
         }
         if (buffering && error == null && castTv == null) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = Accent)
+                WavySpinner()
                 Spacer(Modifier.height(10.dp))
                 Text(vlcStatus.substringBefore("  \u00b7  "), color = Color(0xCCFFFFFF), fontSize = 12.sp)
             }

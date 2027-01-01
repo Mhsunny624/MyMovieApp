@@ -87,7 +87,7 @@ fun UpdateDialog(onClose: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("This version: ${cur.name}", color = Muted, style = MaterialTheme.typography.bodySmall)
                 when (s) {
-                    is UpState.Checking -> { LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Accent); Text("Checking GitHub…") }
+                    is UpState.Checking -> { WavyBar(Modifier.fillMaxWidth()); Text("Checking GitHub…") }
                     is UpState.UpToDate -> Text("You have the latest version.", fontWeight = FontWeight.SemiBold)
                     is UpState.Available -> {
                         Text("A new version is available: ${s.r.name}", fontWeight = FontWeight.SemiBold)
@@ -96,13 +96,8 @@ fun UpdateDialog(onClose: () -> Unit) {
                         Text("Download it now and install it over this app? Your data stays.", style = MaterialTheme.typography.bodyMedium)
                     }
                     is UpState.Downloading -> {
-                        Box(Modifier.fillMaxWidth().height(26.dp).clip(RoundedCornerShape(13.dp)).background(Raised), contentAlignment = Alignment.CenterStart) {
-                            Box(Modifier.fillMaxWidth(s.p.coerceAtLeast(0.03f)).fillMaxHeight().clip(RoundedCornerShape(13.dp)).background(Accent))
-                            Text(
-                                "${(s.p * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelMedium, modifier = Modifier.align(Alignment.Center)
-                            )
-                        }
+                        WavyBar(Modifier.fillMaxWidth(), progress = { s.p.coerceIn(0.02f, 1f) })
+                        Text("${(s.p * 100).toInt()}%", fontWeight = FontWeight.Bold, color = Accent)
                         val mb = { b: Long -> "%.1f".format(b / 1_000_000.0) }
                         val speed = if (s.bps > 0) " · ${mb(s.bps)} MB/s" else ""
                         val left = if (s.bps > 0 && s.total > s.done) { val sec = (s.total - s.done) / s.bps; " · ${if (sec >= 60) "${sec / 60} min ${sec % 60} s" else "$sec s"} left" } else ""

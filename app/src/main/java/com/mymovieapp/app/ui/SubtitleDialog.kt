@@ -175,7 +175,7 @@ fun SubtitleDialog(
                                     color = Muted, style = MaterialTheme.typography.labelSmall
                                 )
                             }
-                            if (busyThis) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Accent)
+                            if (busyThis) WavySpinner(Modifier.size(22.dp))
                             else Icon(Icons.Filled.Download, "Download", tint = Muted)
                         }
                     }
@@ -277,7 +277,7 @@ private fun SyncDialog(file: File, positionMs: Long, onApply: (Long) -> Unit, on
                     color = Muted, style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(query, { query = it }, label = { Text("Search lines") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (cues == null) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = Accent)
+                if (cues == null) WavySpinner(Modifier.size(24.dp))
                 else if (shown.isEmpty()) Text("No matching lines.", color = Muted)
                 LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(shown) { c ->
