@@ -30,7 +30,7 @@ adb logcat -c
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 10
 tap "Allow"; tap "Skip"; sleep 2
 log "== play =="
-adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Movies/Sample.Show.S01E01.mp4" -t video/mp4 $PKG >/dev/null 2>&1
+adb shell am start -n $PKG/.MainActivity -a android.intent.action.VIEW -d "file:///sdcard/Movies/Sample.Show.S01E01.mp4" -t video/mp4 | tee -a $OUT/report.txt >/dev/null 2>&1
 sleep 12; shot p_00_playing
 adb shell input tap 540 1000; sleep 1; shot p_01_controls
 for P in Vivid Cinema "Dark room" Lively Normal; do
