@@ -30,7 +30,7 @@ adb logcat -c
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 10
 tap "Allow"; tap "Skip"; sleep 2
 log "== play =="
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/Sample.Show.S01E01.mp4 >/dev/null 2>&1; sleep 5
+adb shell content call --uri content://media/ --method scan_volume --arg external_primary >> $OUT/report.txt 2>&1; sleep 8
 VID=$(adb shell content query --uri content://media/external/video/media --projection _id:_display_name | grep Sample.Show.S01E01 | head -1 | sed -E 's/.*_id=([0-9]+).*/\1/')
 log "media id: $VID"
 adb shell am start -n $PKG/.MainActivity -a android.intent.action.VIEW -d "content://media/external/video/media/$VID" -t video/mp4 >> $OUT/report.txt 2>&1
