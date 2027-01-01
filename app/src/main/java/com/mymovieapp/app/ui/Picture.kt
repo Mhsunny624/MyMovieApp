@@ -14,11 +14,11 @@ import java.util.Locale
 /** Picture looks for the video player. Numbers are VLC "adjust" filter values (1.0 = unchanged). */
 enum class PicturePreset(val label: String, val brightness: Float, val contrast: Float, val saturation: Float, val gamma: Float) {
     NORMAL("Normal", 1f, 1f, 1f, 1f),
-    LIVELY("Lively", 1f, 1.05f, 1.18f, 1f),
-    VIVID("Vivid", 1f, 1.10f, 1.35f, 1f),
-    CINEMA("Cinema", 0.97f, 1.08f, 0.95f, 1f),
-    DARK_ROOM("Dark room", 1.10f, 1.05f, 1.05f, 1.35f),
-    WASHED_FIX("Washed-out fix", 0.98f, 1.30f, 1.35f, 0.95f);
+    LIVELY("Lively", 1f, 1.10f, 1.35f, 1f),
+    VIVID("Vivid", 1.02f, 1.25f, 1.80f, 1f),
+    CINEMA("Cinema", 0.94f, 1.22f, 0.85f, 0.92f),
+    DARK_ROOM("Dark room", 1.22f, 1.10f, 1.10f, 1.70f),
+    WASHED_FIX("Washed-out fix", 0.95f, 1.55f, 1.60f, 0.90f);
 
     val hint: String get() = when (this) {
         NORMAL -> "Untouched picture"
