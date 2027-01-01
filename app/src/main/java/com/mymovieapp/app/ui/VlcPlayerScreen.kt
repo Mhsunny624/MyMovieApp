@@ -578,7 +578,8 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
         } catch (t: Throwable) { Toast.makeText(ctx, "VLC couldn't open this: $t", Toast.LENGTH_LONG).show(); null }
         if (media == null) { keepPlayerWindow = true; onFailNow(); return@LaunchedEffect }
         if (type == "channel") vm.prefs.vlcArm(id)
-        media.setHWDecoderEnabled(true, false)
+        // VLC's picture filter only works on frames the CPU decodes, so a preset turns hardware decoding off for this video.
+        if (type != "channel" && picture != PicturePreset.NORMAL) media.setHWDecoderEnabled(false, false) else media.setHWDecoderEnabled(true, false)
         if (maxHeight > 0) media.addOption(":adaptive-maxheight=$maxHeight")
         if (type == "channel" && bufferSec > 0) {
             media.addOption(":network-caching=${bufferSec * 1000}")

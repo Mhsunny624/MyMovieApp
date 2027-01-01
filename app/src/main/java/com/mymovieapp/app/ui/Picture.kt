@@ -36,6 +36,7 @@ fun Media.applyPicture(p: PicturePreset) {
     fun f(v: Float) = String.format(Locale.US, "%.2f", v)
     addOption(":no-mediacodec-dr")
     addOption(":no-omxil-dr")
+    addOption(":avcodec-hw=none")
     addOption(":video-filter=adjust")
     addOption(":brightness=${f(p.brightness)}")
     addOption(":contrast=${f(p.contrast)}")
