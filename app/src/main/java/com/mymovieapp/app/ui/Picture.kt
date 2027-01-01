@@ -30,18 +30,20 @@ enum class PicturePreset(val label: String, val brightness: Float, val contrast:
     }
 }
 
-/** Adds the preset to a video before it starts. Forces software-friendly output, so the effect needs a restart to change. */
-fun Media.applyPicture(p: PicturePreset) {
-    if (p == PicturePreset.NORMAL) return
-    fun f(v: Float) = String.format(Locale.US, "%.2f", v)
-    addOption(":no-mediacodec-dr")
-    addOption(":no-omxil-dr")
-    addOption(":avcodec-hw=none")
-    addOption(":video-filter=adjust")
-    addOption(":brightness=${f(p.brightness)}")
-    addOption(":contrast=${f(p.contrast)}")
-    addOption(":saturation=${f(p.saturation)}")
-    addOption(":gamma=${f(p.gamma)}")
+/** The preset as an Android colour matrix (brightness, contrast, saturation; gamma is approximated by lifting or lowering shadows). */
+fun PicturePreset.colorMatrix(): android.graphics.ColorMatrix {
+    val sat = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
+    val c = contrast
+    val lift = (1f - 1f / gamma) * 0.25f * 255f
+    val t = 128f * (1f - c) + lift
+    val cb = android.graphics.ColorMatrix(floatArrayOf(
+        c * brightness, 0f, 0f, 0f, t,
+        0f, c * brightness, 0f, 0f, t,
+        0f, 0f, c * brightness, 0f, t,
+        0f, 0f, 0f, 1f, 0f
+    ))
+    cb.postConcat(sat)
+    return cb
 }
 
 /** Looks at a few pictures from the video and suggests a preset. Careful on purpose: when unsure it says Normal. */
