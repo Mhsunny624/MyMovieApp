@@ -45,7 +45,7 @@ fun IconButton(
     colors: IconButtonColors = IconButtonDefaults.iconButtonColors(),
     interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit
-) = M3IconButton(onClick, modifier.tvRing(CircleShape), enabled, colors, interactionSource, content)
+) = M3IconButton(onClick = onClick, modifier = modifier.tvRing(CircleShape), enabled = enabled, colors = colors, interactionSource = interactionSource, content = content)
 
 @Composable
 fun Button(
