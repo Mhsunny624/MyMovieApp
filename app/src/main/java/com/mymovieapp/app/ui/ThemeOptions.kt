@@ -17,15 +17,15 @@ import androidx.compose.ui.unit.dp
 /** Accent colour and true-black choices, remembered on the device. */
 object ThemeOptions {
     val accents = listOf(
-        "Amber" to 0xFFF59E42, "Sky" to 0xFF4FA3F7, "Mint" to 0xFF3DD6A0,
+        "Red" to 0xFFEF4444, "Sky" to 0xFF4FA3F7, "Mint" to 0xFF3DD6A0,
         "Rose" to 0xFFF2668B, "Violet" to 0xFFA98BFF, "Lime" to 0xFFB5E04B
     )
-    var accentIdx by mutableIntStateOf(0); private set
+    var accentIdx by mutableIntStateOf(4); private set
     var trueBlack by mutableStateOf(false); private set
 
     fun load(ctx: Context) {
         val sp = ctx.getSharedPreferences("theme", Context.MODE_PRIVATE)
-        accentIdx = sp.getInt("accent", 0).coerceIn(0, accents.lastIndex)
+        accentIdx = sp.getInt("accent", 4).coerceIn(0, accents.lastIndex)
         trueBlack = sp.getBoolean("black", false)
         apply()
     }
