@@ -58,32 +58,68 @@ object Updater {
         }
     }
 
+    /** What the background download is doing. The update screen and the notification both follow it. */
+    sealed interface Dl {
+        object Idle : Dl
+        class Running(val r: Release, val done: Long, val total: Long, val bps: Long) : Dl
+        class Done(val file: File) : Dl
+        class Err(val msg: String) : Dl
+    }
+    val dl = kotlinx.coroutines.flow.MutableStateFlow<Dl>(Dl.Idle)
+
+    /**
+     * Downloads the APK and can pick up where it stopped: a dropped connection (phone in the background, Wi-Fi hiccup) keeps
+     * the part already saved and carries on, instead of starting over.
+     */
     suspend fun download(ctx: Context, r: Release, onProgress: (done: Long, total: Long, bytesPerSec: Long) -> Unit): File = withContext(Dispatchers.IO) {
-        val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         val out = File(dir, "MyMovieApp-${r.code}.apk")
-        http.newCall(Request.Builder().url(r.apkUrl).build()).execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("The download failed (error ${resp.code}).")
-            val body = resp.body ?: throw IOException("The download was empty.")
-            val total = body.contentLength().takeIf { it > 0 } ?: r.size
-            body.byteStream().use { ins ->
-                out.outputStream().use { os ->
-                    val buf = ByteArray(64 * 1024)
-                    var n = 0L
-                    var last = 0L
-                    val t0 = System.currentTimeMillis()
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val k = ins.read(buf)
-                        if (k < 0) break
-                        os.write(buf, 0, k)
-                        n += k
-                        val now = System.currentTimeMillis()
-                        if (now - last > 150) { last = now; onProgress(n, total, n * 1000 / maxOf(1L, now - t0)) }
+        val part = File(dir, "MyMovieApp-${r.code}.apk.part")
+        dir.listFiles()?.filter { it.name != out.name && it.name != part.name }?.forEach { it.delete() }
+        if (out.exists() && out.length() > 1_000_000 && (r.size <= 0 || out.length() == r.size)) { onProgress(out.length(), out.length(), 0L); return@withContext out }
+        out.delete()
+        var fails = 0
+        while (true) {
+            try {
+                val have = if (part.exists()) part.length() else 0L
+                val b = Request.Builder().url(r.apkUrl)
+                if (have > 0) b.header("Range", "bytes=$have-")
+                http.newCall(b.build()).execute().use { resp ->
+                    if (resp.code == 416) return@use          // already have everything
+                    if (!resp.isSuccessful) throw IOException("The download failed (error ${resp.code}).")
+                    val body = resp.body ?: throw IOException("The download was empty.")
+                    val resume = resp.code == 206 && have > 0
+                    val start = if (resume) have else 0L
+                    val total = (body.contentLength().takeIf { it > 0 }?.let { it + start }) ?: r.size
+                    body.byteStream().use { ins ->
+                        java.io.FileOutputStream(part, resume).use { os ->
+                            val buf = ByteArray(64 * 1024)
+                            var n = start
+                            var last = 0L
+                            val t0 = System.currentTimeMillis()
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val k = ins.read(buf)
+                                if (k < 0) break
+                                os.write(buf, 0, k)
+                                n += k
+                                val now = System.currentTimeMillis()
+                                if (now - last > 150) { last = now; onProgress(n, total, (n - start) * 1000 / maxOf(1L, now - t0)) }
+                            }
+                        }
                     }
                 }
+                if (r.size > 0 && part.length() < r.size) throw IOException("The connection dropped.")
+                break
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: IOException) {
+                fails++
+                if (fails > 60) throw IOException("The download kept stopping. Check the connection and try again; it will carry on from where it got to.")
+                kotlinx.coroutines.delay(minOf(fails * 2000L, 15000L))
             }
         }
-        if (out.length() < 1_000_000) { out.delete(); throw IOException("The download looks incomplete. Try again.") }
+        if (part.length() < 1_000_000) { part.delete(); throw IOException("The download looks incomplete. Try again.") }
+        if (!part.renameTo(out)) throw IOException("Couldn't save the downloaded file.")
         onProgress(out.length(), out.length(), 0L)
         out
     }

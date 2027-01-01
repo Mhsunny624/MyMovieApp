@@ -663,7 +663,7 @@ fun WavySpinner(modifier: Modifier = Modifier, color: Color = Accent) {
 @Composable
 fun WavyBar(modifier: Modifier = Modifier, progress: (() -> Float)? = null, color: Color = Accent) {
     if (progress == null) androidx.compose.material3.LinearWavyProgressIndicator(modifier = modifier, color = color, trackColor = color.copy(alpha = 0.22f))
-    else androidx.compose.material3.LinearWavyProgressIndicator(progress = progress, modifier = modifier, color = color, trackColor = color.copy(alpha = 0.22f))
+    else androidx.compose.material3.LinearWavyProgressIndicator(progress = progress, modifier = modifier, color = color, trackColor = color.copy(alpha = 0.22f), amplitude = { 1f })
 }
 
 

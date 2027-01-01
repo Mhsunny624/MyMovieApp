@@ -64,24 +64,34 @@ fun UpdateDialog(onClose: () -> Unit) {
             }
         }
     }
-    LaunchedEffect(Unit) { check() }
-
-    fun download(r: Updater.Release) {
-        state = UpState.Downloading(r, 0L, r.size, 0L)
-        scope.launch {
-            state = try {
-                val f = Updater.download(ctx, r) { d, t, v -> state = UpState.Downloading(r, d, t, v) }
-                UpState.Ready(f, needsPermission = !Updater.install(ctx, f))
-            } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                UpState.Failed(e.message ?: "The download failed.")
+    // The download runs in a background service, so it keeps going if you switch apps or close this window.
+    var handledDone by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (Updater.dl.value is Updater.Dl.Running) {} else check()
+        Updater.dl.collect { d ->
+            when (d) {
+                is Updater.Dl.Running -> state = UpState.Downloading(d.r, d.done, d.total, d.bps)
+                is Updater.Dl.Done -> if (!handledDone) { handledDone = true; Updater.dl.value = Updater.Dl.Idle; state = UpState.Ready(d.file, needsPermission = !Updater.install(ctx, d.file)) }
+                is Updater.Dl.Err -> { Updater.dl.value = Updater.Dl.Idle; state = UpState.Failed(d.msg) }
+                else -> {}
             }
         }
+    }
+
+    val askNotify = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { _ -> }
+    fun download(r: Updater.Release) {
+        handledDone = false
+        state = UpState.Downloading(r, 0L, r.size, 0L)
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        com.mymovieapp.app.data.UpdateService.start(ctx, r)
     }
 
     val s = state
     AlertDialog(
         modifier = Modifier.dialogWidth(),
-        onDismissRequest = { if (s !is UpState.Downloading) onClose() },
+        onDismissRequest = { onClose() },
         title = { Text("App updates") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -97,6 +107,7 @@ fun UpdateDialog(onClose: () -> Unit) {
                     }
                     is UpState.Downloading -> {
                         WavyBar(Modifier.fillMaxWidth(), progress = { s.p.coerceIn(0.02f, 1f) })
+                        Text("You can switch to another app. The download carries on.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         Text("${(s.p * 100).toInt()}%", fontWeight = FontWeight.Bold, color = Accent)
                         val mb = { b: Long -> "%.1f".format(b / 1_000_000.0) }
                         val speed = if (s.bps > 0) " · ${mb(s.bps)} MB/s" else ""
@@ -120,7 +131,7 @@ fun UpdateDialog(onClose: () -> Unit) {
             }
         },
         dismissButton = {
-            TextButton(enabled = s !is UpState.Downloading, onClick = onClose) { Text(if (s is UpState.Available) "Not now" else "Close") }
+            TextButton(onClick = onClose) { Text(if (s is UpState.Available) "Not now" else if (s is UpState.Downloading) "Hide" else "Close") }
         }
     )
 }
