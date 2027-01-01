@@ -198,6 +198,10 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     var picture by remember { mutableStateOf(PicturePreset.NORMAL) }     // this session only
     var pictureManual by remember { mutableStateOf(false) }             // you picked one: Auto stays out of the way
     var pictureMenu by remember { mutableStateOf(false) }
+    var decoderMenu by remember { mutableStateOf(false) }
+    val swPref by vm.prefs.playerSw.collectAsStateWithLifecycle()
+    val hwFailed = remember(id) { booleanArrayOf(false) }               // hardware decoding failed for this video: stay on software
+    val swNow by rememberUpdatedState(swPref || hwFailed[0])
     var maxHeight by remember { mutableIntStateOf(0) }       // 0 = Auto; otherwise the tallest picture a stream may use
     var bufferSec by remember(id) { mutableIntStateOf(if (type == "channel") ChannelBuffer.get(ctx, id) else 0) }   // this channel's own extra buffer
     var bufferMenu by remember { mutableStateOf(false) }
@@ -513,6 +517,13 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     /** A live stream dropped or a file failed: channels retry a few times, files hand over to ExoPlayer. */
     fun problem(why: String = "playback error") {
         if (type == "channel" && attemptNow < 3) { attempt = attemptNow + 1; return }
+        if (!swNow && picture == PicturePreset.NORMAL && !hwFailed[0]) {
+            // the hardware decoder couldn't play it: try again in software before giving up
+            hwFailed[0] = true
+            Toast.makeText(ctx, "Hardware decoder failed, switching to software (SW)", Toast.LENGTH_LONG).show()
+            resumeAt = if (type == "channel") 0L else posMs; attempt = 0; restartTick++
+            return
+        }
         if (type == "channel") vm.markChannel(id, true)
         Toast.makeText(ctx, "VLC failed ($why), using ExoPlayer", Toast.LENGTH_LONG).show()
         keepPlayerWindow = true
@@ -579,7 +590,9 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
         if (media == null) { keepPlayerWindow = true; onFailNow(); return@LaunchedEffect }
         if (type == "channel") vm.prefs.vlcArm(id)
         // VLC's picture filter only works on frames the CPU decodes, so a preset turns hardware decoding off for this video.
-        if (type != "channel" && picture != PicturePreset.NORMAL) media.setHWDecoderEnabled(false, false) else media.setHWDecoderEnabled(true, false)
+        val useSw = vm.prefs.playerSw.value || hwFailed[0] || (type != "channel" && picture != PicturePreset.NORMAL)
+        media.setHWDecoderEnabled(!useSw, false)
+        if (useSw) media.addOption(":avcodec-hw=none")
         if (maxHeight > 0) media.addOption(":adaptive-maxheight=$maxHeight")
         if (type == "channel" && bufferSec > 0) {
             media.addOption(":network-caching=${bufferSec * 1000}")
@@ -1289,6 +1302,22 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                                     onClick = { pictureMenu = false; pictureManual = true; picture = p; resumeAt = posMs; attempt = 0; restartTick++ }
                                 )
                             }
+                        }
+                    }
+                    Box {
+                        val swShown = swPref || hwFailed[0] || (type != "channel" && picture != PicturePreset.NORMAL)
+                        TextButton(onClick = { decoderMenu = true; bump() }, modifier = fh) {
+                            Text(if (swShown) "SW" else "HW", color = if (swShown) Accent else Color(0x99FFFFFF), fontWeight = FontWeight.Bold)
+                        }
+                        DropdownMenu(expanded = decoderMenu, onDismissRequest = { decoderMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Column { Text("HW  (hardware)", color = if (!swShown) Accent else Color.Unspecified); Text("Fast and light. Falls back to SW if it fails", style = MaterialTheme.typography.labelSmall, color = Color(0x99888888)) } },
+                                onClick = { decoderMenu = false; hwFailed[0] = false; vm.prefs.setPlayerSw(false); resumeAt = if (type == "channel") 0L else posMs; attempt = 0; restartTick++ }
+                            )
+                            DropdownMenuItem(
+                                text = { Column { Text("SW  (software)", color = if (swShown) Accent else Color.Unspecified); Text("Works with every file. Picture presets always use it", style = MaterialTheme.typography.labelSmall, color = Color(0x99888888)) } },
+                                onClick = { decoderMenu = false; vm.prefs.setPlayerSw(true); resumeAt = if (type == "channel") 0L else posMs; attempt = 0; restartTick++ }
+                            )
                         }
                     }
                     if (type == "channel" && ChannelHistory.prev != null && ChannelHistory.prev != id) TextButton(onClick = { ChannelHistory.prev?.let(goTo); bump() }, modifier = fh) { Text("Last", color = Color.White, fontWeight = FontWeight.Bold) }

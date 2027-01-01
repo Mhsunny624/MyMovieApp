@@ -48,6 +48,7 @@ class Prefs(ctx: Context) {
     fun setAutoPicture(v: Boolean) { autoPicture.value = v; sp.edit().putBoolean("autoPicture", v).apply() }
     fun setAutoRescan(v: Boolean) { autoRescan.value = v; sp.edit().putBoolean("autoRescan", v).apply() }
     val autoThumbs = MutableStateFlow(sp.getBoolean("autoThumbs", false))   // make video stills in the background after a scan
+    val playerSw = MutableStateFlow(sp.getBoolean("playerSw", false))   // player: decode video in software instead of the hardware chip
     val hwDecoder = MutableStateFlow(sp.getBoolean("hwDecoder", false))   // thumbnails: use the device's own video chip
     val subSources = MutableStateFlow(loadSources())
 
@@ -85,6 +86,7 @@ class Prefs(ctx: Context) {
     fun removeSource(id: String) = saveSources(subSources.value.filter { it.id != id })
 
     fun setTmdbKey(v: String) { tmdbKey.value = v; sp.edit().putString("tmdb", v.trim()).apply() }
+    fun setPlayerSw(v: Boolean) { playerSw.value = v; sp.edit().putBoolean("playerSw", v).apply() }
     fun setHwDecoder(v: Boolean) { hwDecoder.value = v; sp.edit().putBoolean("hwDecoder", v).apply() }
     fun setAutoThumbs(v: Boolean) { autoThumbs.value = v; sp.edit().putBoolean("autoThumbs", v).apply() }
     fun setShuffle(v: Boolean) { shuffle.value = v; sp.edit().putBoolean("shuffle", v).apply() }
