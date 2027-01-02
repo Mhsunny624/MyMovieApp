@@ -1,0 +1,60 @@
+01-02 07:23:38.218   519  2177 W system_server: Long monitor contention with owner binder:519_9 (1240) at boolean com.android.server.am.OomAdjuster.updateOomAdjLocked(com.android.server.am.ProcessRecord, int)(OomAdjuster.java:609) waiters=0 in java.util.List com.android.server.am.ActivityManagerService.getRunningAppProcesses() for 108ms
+01-02 07:23:38.256   460  4461 D CCodecBufferChannel: [c2.android.avc.decoder#626] MediaCodec discarded an unknown buffer
+01-02 07:23:38.269   460  4461 D MediaCodec: flushMediametrics
+01-02 07:23:38.290   460  4466 D MediaCodec: flushMediametrics
+01-02 07:23:38.342   460  4466 D CCodecBufferChannel: [c2.android.avc.decoder#276] MediaCodec discarded an unknown buffer
+01-02 07:23:38.351   460  3412 D MediaCodec: flushMediametrics
+01-02 07:23:38.668  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 0 name position
+01-02 07:23:38.672  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 1 name color
+01-02 07:23:38.676  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 2 name localCoord
+01-02 07:23:38.718  3424  3443 I .mymovieapp.app: Method exceeds compiler instruction limit: 26607 in void com.mymovieapp.app.ui.VlcPlayerScreenKt.VlcPlayerScreen(com.mymovieapp.app.LibraryViewModel, androidx.navigation.NavController, java.lang.String, long, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int)
+01-02 07:23:38.984  3424  4426 E VLC-std : Fontconfig error: 
+01-02 07:23:38.987  3424  4426 E VLC-std : Cannot load default config file
+01-02 07:23:38.988  3424  4426 E VLC-std : 
+01-02 07:23:39.278  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 0 name position
+01-02 07:23:39.279  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 1 name localCoord
+01-02 07:23:41.105   519  1808 D OomAdjuster: Not killing cached processes
+01-02 07:23:46.164   519  1811 D OomAdjuster: Not killing cached processes
+01-02 07:23:51.182   519   547 D OomAdjuster: Not killing cached processes
+01-02 07:23:56.252   519  2331 D OomAdjuster: Not killing cached processes
+01-02 07:23:57.858  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 0 name position
+01-02 07:23:57.858  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 1 name color
+01-02 07:23:57.858  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 2 name localCoord
+01-02 07:23:58.054  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 0 name radii_selector
+01-02 07:23:58.057  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 1 name corner_and_radius_outsets
+01-02 07:23:58.057  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 2 name aa_bloat_and_coverage
+01-02 07:23:58.057  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 3 name radii_x
+01-02 07:23:58.057  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 4 name radii_y
+01-02 07:23:58.057  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 5 name skew
+01-02 07:23:58.057  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 6 name translate_and_localrotate
+01-02 07:23:58.057  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 7 name color
+01-02 07:23:58.290  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 0 name position
+01-02 07:23:58.292  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 1 name color
+01-02 07:23:58.292  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 2 name localCoord
+01-02 07:23:59.533  3424  3443 I .mymovieapp.app: Method exceeds compiler instruction limit: 26607 in void com.mymovieapp.app.ui.VlcPlayerScreenKt.VlcPlayerScreen(com.mymovieapp.app.LibraryViewModel, androidx.navigation.NavController, java.lang.String, long, kotlin.jvm.functions.Function0, androidx.compose.runtime.Composer, int)
+01-02 07:24:00.808   460  4909 D MediaCodec: flushMediametrics
+01-02 07:24:01.029   460  4909 D CCodecBufferChannel: [c2.android.avc.decoder#391] MediaCodec discarded an unknown buffer
+01-02 07:24:01.029   460  4909 D CCodecBufferChannel: [c2.android.avc.decoder#391] MediaCodec discarded an unknown buffer
+01-02 07:24:01.029   460  4909 D CCodecBufferChannel: [c2.android.avc.decoder#391] MediaCodec discarded an unknown buffer
+01-02 07:24:01.029   460  4909 D CCodecBufferChannel: [c2.android.avc.decoder#391] MediaCodec discarded an unknown buffer
+01-02 07:24:01.253   519   596 D OomAdjuster: Not killing cached processes
+01-02 07:24:01.275   460  3319 D MediaCodec: flushMediametrics
+01-02 07:24:01.423   460  5003 D MediaCodec: flushMediametrics
+01-02 07:24:01.643   460  5003 D CCodecBufferChannel: [c2.android.avc.decoder#627] MediaCodec discarded an unknown buffer
+01-02 07:24:01.747   460  3319 D MediaCodec: flushMediametrics
+01-02 07:24:02.572   519   519 W system_server: Long monitor contention with owner binder:519_C (1801) at boolean com.android.server.am.OomAdjuster.updateOomAdjLocked(com.android.server.am.ProcessRecord, int)(OomAdjuster.java:609) waiters=1 in int com.android.server.am.ActivityManagerService.getUidState(int) for 257ms
+01-02 07:24:03.386  4721  4746 W IndexDataConverter: Skipping index for null-key item IndexData.Builder {title: Automatically adjust the screen orientation when you move your phone between portrait and landscape,package: com.android.settings}
+01-02 07:24:06.271   519   548 D OomAdjuster: Not killing cached processes
+01-02 07:24:09.811  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 0 name position
+01-02 07:24:09.812  3424  4426 E VLC-std : s_glBindAttribLocation: bind attrib 1 name color
+01-02 07:24:11.011   519  2177 I ActivityTaskManager: Config changes=20000480 {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.241 fontWeightAdjustment=0}
+01-02 07:24:11.040   519  2177 W ActivityTaskManager: Current config: {1.0 310mcc260mnc [en_US] ldltr sw411dp w866dp h363dp 420dpi nrml long land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 2400, 1080) mAppBounds=Rect(128, 0 - 2400, 1017) mMaxBounds=Rect(0, 0 - 2400, 1080) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} as.3 s.241 fontWeightAdjustment=0} unchanged for IME proc com.google.android.inputmethod.latin
+01-02 07:24:11.059   519  2177 I WindowManager: Override config changes=20000480 {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.241 fontWeightAdjustment=0} for displayId=0
+01-02 07:24:11.142  1098  1098 D b/254119092: TaskbarManager#mComponentCallbacks.onConfigurationChanged: {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.241 fontWeightAdjustment=0}
+01-02 07:24:11.148   519  2177 V ActivityTaskManager: Sending to IME proc com.google.android.inputmethod.latin new config {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.309 fontWeightAdjustment=0}
+01-02 07:24:11.182   840   840 I NoBackGesture: NavbarController: newConfig={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.4 s.307 fontWeightAdjustment=0} mTaskbarDelegate initialized=false willApplyConfigToNavbars=false navBarCount=1
+01-02 07:24:11.183   840   840 I NoBackGesture: Config changed: newConfig={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.4 s.307 fontWeightAdjustment=0} lastReportedConfig={1.0 310mcc260mnc [en_US] ldltr sw411dp w866dp h363dp 420dpi nrml long land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 2400, 1080) mAppBounds=Rect(128, 0 - 2400, 1017) mMaxBounds=Rect(0, 0 - 2400, 1080) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} as.4 s.236 fontWeightAdjustment=0}
+01-02 07:24:11.206  1098  1098 D b/254119092: DisplayController#onConfigurationChanged: {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.241 fontWeightAdjustment=0}
+01-02 07:24:11.211  1568  1568 W GoogleInputMethodService: GoogleInputMethodService.onConfigurationChanged():1557 onConfigurationChanged() : NewConfig = {1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.3 s.241 fontWeightAdjustment=0}
+01-02 07:24:11.302   519   548 D OomAdjuster: Not killing cached processes
+01-02 07:24:11.304   840   840 I NoBackGesture: Config changed: newConfig={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.4 s.307 fontWeightAdjustment=0} lastReportedConfig={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mAppBounds=Rect(0, 128 - 1080, 2337) mMaxBounds=Rect(0, 0 - 1080, 2400) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} as.4 s.307 fontWeightAdjustment=0}

@@ -1,0 +1,29 @@
+== install ==
+Performing Streamed Install
+Success
+NOT FOUND: 'Allow'
+NOT FOUND: 'Skip'
+== play ==
+total 4536
+-rw-r--r-- 1 runner runner 1562297 Jan  2 07:21 Sample.Show.S01E01.mp4
+-rw-r--r-- 1 runner runner 1562297 Jan  2 07:21 Sample.Show.S01E02.mp4
+-rw-r--r-- 1 runner runner 1513960 Jan  2 07:21 Test.Movie.2023.2160p.HDR.mkv
+total 1532
+-rw-rw-rw- 1 u0_a192 u0_a192_cache 1562297 2027-01-02 07:23 Sample.Show.S01E01.mp4
+Starting: Intent { act=android.intent.action.VIEW dat=content://com.mymovieapp.app.fileprovider/... typ=video/mp4 cmp=com.mymovieapp.app/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+tapped 'Got it'
+01-02 07:23:13.178  3362  3362 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+01-02 07:23:13.193  3362  3362 I AndroidRuntime: Using default boot image
+01-02 07:23:13.193  3362  3362 I AndroidRuntime: Leaving lock profiling enabled
+01-02 07:23:13.564  3362  3362 D AndroidRuntime: Calling main entry com.android.commands.monkey.Monkey
+01-02 07:23:14.620  3362  3362 I AndroidRuntime: VM exiting with result code 0.
+01-02 07:23:35.499  3424  3424 I PICFILTER: picture=Normal sharpen=false textureView=true
+01-02 07:23:38.553  3424  3424 I PICFILTER: picture=Washed-out fix sharpen=false textureView=true
+01-02 07:23:59.619  3424  3424 I PICFILTER: picture=Normal sharpen=false textureView=true
+01-02 07:24:04.651  3424  3424 I PICFILTER: picture=Dark room sharpen=false textureView=true
+p_00_playing.png left=(0,0,0) right=(0,0,0) edgeL=(16,14,22)
+p_01_controls.png left=(0,0,0) right=(0,0,0) edgeL=(16,14,22)
+p_after_back.png left=(18,18,21) right=(14,14,16) edgeL=(21,21,23)
+p_preset_1_NORMAL.png left=(0,0,0) right=(0,0,0) edgeL=(16,14,22)
+p_preset_2_DARK_ROOM.png left=(0,0,0) right=(0,0,0) edgeL=(16,14,22)
