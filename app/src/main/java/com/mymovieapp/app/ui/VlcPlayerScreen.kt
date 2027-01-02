@@ -198,6 +198,9 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     var picture by remember { mutableStateOf(PicturePreset.NORMAL) }     // this session only
     var pictureManual by remember { mutableStateOf(false) }             // you picked one: Auto stays out of the way
     var pictureMenu by remember { mutableStateOf(false) }
+    var sharpen by remember { mutableStateOf(false) }
+    var compare by remember { mutableStateOf(false) }                  // holding the Picture button shows the original
+    val compared = remember { booleanArrayOf(false) }
     var decoderMenu by remember { mutableStateOf(false) }
     val swPref by vm.prefs.playerSw.collectAsStateWithLifecycle()
     val hwFailed = remember(id) { booleanArrayOf(false) }               // hardware decoding failed for this video: stay on software
@@ -538,26 +541,49 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
         while (true) {
             delay(500)
             val t = try { f.readText().trim() } catch (_: Throwable) { "" }
-            if (t != last) { last = t; PicturePreset.values().firstOrNull { it.name == t }?.let { pictureManual = true; picture = it } }
+            if (t != last) { last = t; sharpen = t.endsWith("+SHARP"); PicturePreset.values().firstOrNull { it.name == t.removeSuffix("+SHARP") }?.let { pictureManual = true; picture = it } }
         }
     }
 
     // The picture look is a colour filter on the video surface: it changes at once and works with hardware decoding too.
-    LaunchedEffect(picture) {
+    LaunchedEffect(picture, sharpen, compare) {
         fun find(v: android.view.View?): android.view.TextureView? {
             if (v is android.view.TextureView) return v
             if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }
             return null
         }
+        val shown = if (compare) PicturePreset.NORMAL else picture
+        val sharp = sharpen && !compare
         repeat(20) {
             val tv = find(layoutRef)
-            android.util.Log.i("PICFILTER", "picture=${picture.label} textureView=${tv != null} layout=${layoutRef != null}")
-            if (tv != null) {
-                if (picture == PicturePreset.NORMAL) tv.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
-                else tv.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(picture.colorMatrix()) })
-                return@LaunchedEffect
-            }
+            android.util.Log.i("PICFILTER", "picture=${shown.label} sharpen=$sharp textureView=${tv != null}")
+            if (tv != null) { try { applyLook(tv, shown, sharp) } catch (e: Throwable) { android.util.Log.e("PICFILTER", "look failed", e) }; return@LaunchedEffect }
             delay(300)
+        }
+    }
+
+    // Auto keeps watching: every few seconds it looks at the playing picture and eases to a better look if the scene calls for it.
+    LaunchedEffect(pictureManual, req) {
+        if (type == "channel") return@LaunchedEffect
+        fun find(v: android.view.View?): android.view.TextureView? {
+            if (v is android.view.TextureView) return v
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }
+            return null
+        }
+        var pending: PicturePreset? = null
+        var lastChange = 0L
+        while (true) {
+            delay(5000)
+            if (pictureManual || !vm.prefs.autoPicture.value || compare) { pending = null; continue }
+            val tv = find(layoutRef) ?: continue
+            val bmp = try { tv.getBitmap(96, 54) } catch (_: Throwable) { null } ?: continue
+            val pick = withContext(Dispatchers.Default) { PictureAuto.live(bmp) }
+            if (pick == null) { pending = null; continue }
+            if (pick == picture) { pending = null; continue }
+            // two looks in a row before switching, and not more often than every 20 s, so it never flickers
+            if (pending == pick && System.currentTimeMillis() - lastChange > 20_000) {
+                picture = pick; lastChange = System.currentTimeMillis(); pending = null
+            } else pending = pick
         }
     }
 
@@ -1317,13 +1343,29 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                         Text(when (sleepMode) { 0 -> "Sleep"; -1 -> "Sleep: end"; else -> "Sleep ${sleepMode}m" }, color = if (sleepMode != 0) Accent else Color(0x99FFFFFF), fontWeight = FontWeight.Bold)
                     }
                     if (type != "channel") Box {
-                        TextButton(onClick = { pictureMenu = true; bump() }, modifier = fh) {
+                        TextButton(
+                            onClick = { if (compared[0]) compared[0] = false else { pictureMenu = true; bump() } },
+                            modifier = fh.pointerInput(Unit) {
+                                // hold the button to see the original picture, let go to get the look back
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    val job = scope.launch { delay(450); compare = true; compared[0] = true; swipeLabel = "Original picture" }
+                                    waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                    job.cancel()
+                                    if (compare) { compare = false; swipeLabel = null }
+                                }
+                            }
+                        ) {
                             Text(if (picture != PicturePreset.NORMAL) "Picture: ${picture.label}" else "Picture", color = if (picture != PicturePreset.NORMAL) Accent else Color(0x99FFFFFF), fontWeight = FontWeight.Bold)
                         }
                         DropdownMenu(expanded = pictureMenu, onDismissRequest = { pictureMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text(if (pictureManual) "Auto" else "Auto (on)", color = if (!pictureManual) Accent else Color.Unspecified) },
                                 onClick = { pictureMenu = false; pictureManual = false; scope.launch { reqNow?.uri?.let { u -> picture = PictureAuto.choose(ctx, parseStreamRequest(u).first) } } }
+                            )
+                            if (android.os.Build.VERSION.SDK_INT >= 33) DropdownMenuItem(
+                                text = { Column { Text(if (sharpen) "Sharpen: on" else "Sharpen: off", color = if (sharpen) Accent else Color.Unspecified); Text("Crisper edges for soft video", style = MaterialTheme.typography.labelSmall, color = Color(0x99888888)) } },
+                                onClick = { pictureMenu = false; sharpen = !sharpen }
                             )
                             PicturePreset.values().forEach { p ->
                                 DropdownMenuItem(
