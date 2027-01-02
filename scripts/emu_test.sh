@@ -37,13 +37,15 @@ adb shell "run-as $PKG ls -l cache/updates" >> $OUT/report.txt 2>&1
 adb shell am start -n $PKG/.MainActivity -a android.intent.action.VIEW -d "content://$PKG.fileprovider/updates/Sample.Show.S01E01.mp4" -t video/mp4 >> $OUT/report.txt 2>&1
 sleep 10; tap "Got it"; sleep 8; shot p_00_playing
 adb shell input tap 1200 540; sleep 1; shot p_01_controls
-sleep 18; shot p_auto_a; sleep 25; shot p_auto_b
+
 k=0
-for P in NORMAL NIGHT LIVELY VIVID CINEMA DARK_ROOM WASHED_FIX NORMAL+SHARP; do
+for P in NORMAL DARK_ROOM; do
   k=$((k+1)); adb shell "run-as $PKG sh -c 'echo $P > cache/testpicture.txt'"
   sleep 4; shot "p_preset_${k}_$(echo $P|tr '+' '_')"
 done
+adb shell input keyevent KEYCODE_BACK; sleep 4; shot p_after_back
 adb logcat -d > $OUT/logcat.txt
+grep -E "FATAL EXCEPTION|AndroidRuntime" $OUT/logcat.txt | head -5 | tee -a $OUT/report.txt
 grep -E "PICFILTER" $OUT/logcat.txt | tee -a $OUT/report.txt; grep -iE "vlc|adjust|videofilter|mediacodec|avcodec" $OUT/logcat.txt | tail -60 > $OUT/vlc_lines.txt
 pip install pillow >/dev/null 2>&1
 python3 - <<'P' | tee -a $OUT/report.txt
