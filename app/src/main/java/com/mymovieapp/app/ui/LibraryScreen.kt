@@ -59,6 +59,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.mymovieapp.app.LibraryItem
 import kotlinx.coroutines.delay
 import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.LaunchedEffect
