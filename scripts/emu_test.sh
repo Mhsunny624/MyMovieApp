@@ -37,13 +37,9 @@ adb shell "run-as $PKG ls -l cache/updates" >> $OUT/report.txt 2>&1
 adb shell am start -n $PKG/.MainActivity -a android.intent.action.VIEW -d "content://$PKG.fileprovider/updates/Sample.Show.S01E01.mp4" -t video/mp4 >> $OUT/report.txt 2>&1
 sleep 10; tap "Got it"; sleep 8; shot p_00_playing
 adb shell input tap 1200 540; sleep 1; shot p_01_controls
-opendd(){ for k in 1 2 3; do tap "Picture" && return 0; adb shell input tap 1200 540; sleep 1; done; return 1; }
-for P in Normal "Dark room" Vivid; do
-  n=$(echo $P|tr -d ' ')
-  opendd
-  tap "$P"
-  sleep 3; adb shell input tap 1200 540; sleep 12; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml $OUT/ui_after_$n.xml >/dev/null 2>&1
-  sleep 1; shot "p_preset_$n"
+for P in NORMAL DARK_ROOM VIVID CINEMA LIVELY WASHED_FIX NORMAL; do
+  adb shell "run-as $PKG sh -c 'echo $P > cache/testpicture.txt'"
+  sleep 4; shot "p_preset_$P_$RANDOM"; mv "$OUT/p_preset_$P_"*.png "$OUT/p_preset_${P}_$(date +%s).png" 2>/dev/null
 done
 adb logcat -d > $OUT/logcat.txt
 grep -E "PICFILTER" $OUT/logcat.txt | tee -a $OUT/report.txt; grep -iE "vlc|adjust|videofilter|mediacodec|avcodec" $OUT/logcat.txt | tail -60 > $OUT/vlc_lines.txt
