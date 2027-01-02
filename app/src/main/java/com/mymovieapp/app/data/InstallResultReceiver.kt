@@ -19,10 +19,13 @@ class InstallResultReceiver : BroadcastReceiver() {
             return
         }
         val status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
-        if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_FAILURE_ABORTED) return
+        val msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+        if (status == PackageInstaller.STATUS_SUCCESS) return
+        // "aborted" is also how a phone's own blocker (Auto Blocker, Play Protect) says no; only a tap on Cancel is left alone
+        if (status == PackageInstaller.STATUS_FAILURE_ABORTED && msg.contains("User rejected", ignoreCase = true)) return
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
             // the session installer refused: say why, and hand over to the normal installer
-            val why = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+            val why = msg
             android.widget.Toast.makeText(ctx, "Quick install failed (code $status${if (why.isNotBlank()) ": $why" else ""}). Opening the normal installer.", android.widget.Toast.LENGTH_LONG).show()
             Updater.lastDownloaded(ctx)?.let { try { Updater.viewInstall(ctx, it) } catch (_: Exception) {} }
             return
