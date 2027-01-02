@@ -11,35 +11,86 @@ import kotlinx.coroutines.withContext
 import org.videolan.libvlc.Media
 import java.util.Locale
 
-/** Picture looks for the video player. Numbers are VLC "adjust" filter values (1.0 = unchanged). */
-enum class PicturePreset(val label: String, val brightness: Float, val contrast: Float, val saturation: Float, val gamma: Float) {
+/** Picture looks for the video player. 1.0 = unchanged; vibrance boosts dull colours more than strong ones; warmth > 0 is warmer (less blue). */
+enum class PicturePreset(
+    val label: String, val brightness: Float, val contrast: Float, val saturation: Float, val gamma: Float,
+    val vibrance: Float = 0f, val warmth: Float = 0f
+) {
     NORMAL("Normal", 1f, 1f, 1f, 1f),
-    LIVELY("Lively", 1f, 1.10f, 1.35f, 1f),
-    VIVID("Vivid", 1.02f, 1.25f, 1.80f, 1f),
-    CINEMA("Cinema", 0.94f, 1.22f, 0.85f, 0.92f),
-    DARK_ROOM("Dark room", 1.22f, 1.10f, 1.10f, 1.70f),
-    WASHED_FIX("Washed-out fix", 0.95f, 1.55f, 1.60f, 0.90f);
+    LIVELY("Lively", 1f, 1.06f, 1f, 1f, vibrance = 0.55f),
+    VIVID("Vivid", 1.0f, 1.18f, 1.22f, 1f, vibrance = 0.75f),
+    CINEMA("Cinema", 0.95f, 1.15f, 0.90f, 0.95f, warmth = 0.04f),
+    DARK_ROOM("Dark room", 1.0f, 1.05f, 1.05f, 1.65f),
+    WASHED_FIX("Washed-out fix", 0.97f, 1.38f, 1.18f, 0.95f, vibrance = 0.45f),
+    NIGHT("Night", 0.90f, 1.0f, 0.95f, 1.10f, warmth = 0.16f);
 
     val hint: String get() = when (this) {
         NORMAL -> "Untouched picture"
-        LIVELY -> "Slightly richer colour"
+        LIVELY -> "Richer colour, skin stays natural"
         VIVID -> "Strong colour and punch"
-        CINEMA -> "Calmer, a little darker"
+        CINEMA -> "Calmer, a little darker and warmer"
         DARK_ROOM -> "Lifts shadows in dark scenes"
         WASHED_FIX -> "More contrast and colour for flat video"
+        NIGHT -> "Warm and dim, less blue light"
     }
 }
 
-/** The preset as an Android colour matrix (brightness, contrast, saturation; gamma is approximated by lifting or lowering shadows). */
+/** Real tone curve + vibrance + warmth + optional sharpen, done on the GPU (Android 13+). */
+private const val AGSL = """
+uniform shader content;
+uniform float bright; uniform float contrast; uniform float sat; uniform float gam;
+uniform float vib; uniform float warm; uniform float sharp;
+half4 main(float2 c) {
+  half4 s = content.eval(c);
+  float3 rgb = float3(s.rgb);
+  if (sharp > 0.0) {
+    float3 blur = (float3(content.eval(c + float2(1.0, 0.0)).rgb) + float3(content.eval(c - float2(1.0, 0.0)).rgb)
+                 + float3(content.eval(c + float2(0.0, 1.0)).rgb) + float3(content.eval(c - float2(0.0, 1.0)).rgb)) * 0.25;
+    rgb = rgb + (rgb - blur) * sharp;
+  }
+  rgb = clamp(rgb, 0.0, 1.0);
+  rgb = pow(rgb, float3(1.0 / gam));
+  rgb = (rgb - 0.5) * contrast + 0.5;
+  rgb = rgb * bright;
+  float l = dot(rgb, float3(0.299, 0.587, 0.114));
+  float mx = max(rgb.r, max(rgb.g, rgb.b));
+  float mn = min(rgb.r, min(rgb.g, rgb.b));
+  float cs = mx > 0.0 ? (mx - mn) / mx : 0.0;
+  float k = sat + vib * (1.0 - cs);
+  rgb = float3(l) + (rgb - float3(l)) * k;
+  rgb.r = rgb.r * (1.0 + warm);
+  rgb.b = rgb.b * (1.0 - warm);
+  return half4(half3(clamp(rgb, 0.0, 1.0)), s.a);
+}
+"""
+
+/** Puts the look on the video view: the GPU shader on Android 13+, a plain colour matrix before that. */
+fun applyLook(tv: android.view.TextureView, p: PicturePreset, sharpen: Boolean) {
+    val off = p == PicturePreset.NORMAL && !sharpen
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
+        if (off) { tv.setRenderEffect(null); return }
+        val sh = android.graphics.RuntimeShader(AGSL)
+        sh.setFloatUniform("bright", p.brightness); sh.setFloatUniform("contrast", p.contrast)
+        sh.setFloatUniform("sat", p.saturation); sh.setFloatUniform("gam", p.gamma)
+        sh.setFloatUniform("vib", p.vibrance); sh.setFloatUniform("warm", p.warmth)
+        sh.setFloatUniform("sharp", if (sharpen) 0.6f else 0f)
+        tv.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(sh, "content"))
+    } else {
+        if (off) tv.setLayerType(android.view.View.LAYER_TYPE_NONE, null)
+        else tv.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(p.colorMatrix()) })
+    }
+}
+
+/** Colour-matrix version of a look (used before Android 13; gamma is approximated by lifting or lowering shadows). */
 fun PicturePreset.colorMatrix(): android.graphics.ColorMatrix {
-    val sat = android.graphics.ColorMatrix().apply { setSaturation(saturation) }
+    val sat = android.graphics.ColorMatrix().apply { setSaturation(saturation + vibrance * 0.5f) }
     val c = contrast
     val lift = (1f - 1f / gamma) * 0.25f * 255f
     val t = 128f * (1f - c) + lift
     val cb = android.graphics.ColorMatrix(floatArrayOf(
-        c * brightness, 0f, 0f, 0f, t,
+        c * brightness * (1f + warmth), 0f, 0f, 0f, t,
         0f, c * brightness, 0f, 0f, t,
-        0f, 0f, c * brightness, 0f, t,
+        0f, 0f, c * brightness * (1f - warmth), 0f, t,
         0f, 0f, 0f, 1f, 0f
     ))
     cb.postConcat(sat)
@@ -58,6 +109,30 @@ object PictureAuto {
         } catch (_: Throwable) { PicturePreset.NORMAL }
         cache[uri] = result
         result
+    }
+
+    /** One frame from the playing video: a preset to switch to, or null when the frame says nothing (a black fade, bars only). */
+    fun live(b: Bitmap): PicturePreset? {
+        val w = b.width; val h = b.height
+        val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
+        val hist = IntArray(256); var n = 0; var satSum = 0.0; var sum = 0.0
+        for (i in px.indices step 2) {
+            val p = px[i]; val r = (p shr 16) and 255; val g = (p shr 8) and 255; val bl = p and 255
+            val l = (0.299 * r + 0.587 * g + 0.114 * bl).toInt()
+            if (l <= 12) continue                       // letterbox bars and fades
+            hist[l]++; n++; sum += l
+            val mx = maxOf(r, g, bl); val mn = minOf(r, g, bl)
+            if (mx > 0) satSum += (mx - mn).toDouble() / mx
+        }
+        if (n < w * h / 5) return null
+        fun pct(q: Double): Int { var acc = 0; val t = (n * q).toInt(); for (i in 0..255) { acc += hist[i]; if (acc >= t) return i }; return 255 }
+        val mean = sum / n; val p5 = pct(0.05); val p95 = pct(0.95); val range = p95 - p5; val sat = satSum / n
+        return when {
+            mean < 45 && p95 < 150 -> PicturePreset.DARK_ROOM
+            range < 85 && mean in 80.0..190.0 -> PicturePreset.WASHED_FIX
+            sat < 0.16 && sat > 0.04 && range >= 100 -> PicturePreset.LIVELY
+            else -> PicturePreset.NORMAL
+        }
     }
 
     private fun frames(ctx: Context, uri: String): Pair<List<Bitmap>, Boolean> {
