@@ -530,6 +530,18 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
         onFailNow()
     }
 
+    // Test builds only: a preset name written to cache/testpicture.txt is applied at once (used by the emulator check).
+    LaunchedEffect(Unit) {
+        if ((ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0) return@LaunchedEffect
+        val f = java.io.File(ctx.cacheDir, "testpicture.txt")
+        var last = ""
+        while (true) {
+            delay(500)
+            val t = try { f.readText().trim() } catch (_: Throwable) { "" }
+            if (t != last) { last = t; PicturePreset.values().firstOrNull { it.name == t }?.let { pictureManual = true; picture = it } }
+        }
+    }
+
     // The picture look is a colour filter on the video surface: it changes at once and works with hardware decoding too.
     LaunchedEffect(picture) {
         fun find(v: android.view.View?): android.view.TextureView? {
