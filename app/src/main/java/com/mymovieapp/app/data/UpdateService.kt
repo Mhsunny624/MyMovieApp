@@ -77,8 +77,9 @@ class UpdateService : Service() {
             .setProgress(max, progress, indeterminate).setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open()).build()
 
     private fun doneNotif(f: File): Notification {
-        val i = Intent(this, InstallResultReceiver::class.java).setAction(InstallResultReceiver.ACTION_INSTALL_FILE).setPackage(packageName).putExtra("path", f.path)
-        val pi = PendingIntent.getBroadcast(this, 1, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", f)
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = PendingIntent.getActivity(this, 1, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return NotificationCompat.Builder(this, CH).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("MyMovieApp update ready")
             .setContentText("Tap to install").setAutoCancel(true).setContentIntent(pi).build()
     }
