@@ -18,7 +18,15 @@ class InstallResultReceiver : BroadcastReceiver() {
             i.getStringExtra("path")?.let { Updater.install(ctx, File(it)) }
             return
         }
-        if (i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1) != PackageInstaller.STATUS_PENDING_USER_ACTION) return
+        val status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+        if (status == PackageInstaller.STATUS_SUCCESS || status == PackageInstaller.STATUS_FAILURE_ABORTED) return
+        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            // the session installer refused: say why, and hand over to the normal installer
+            val why = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+            android.widget.Toast.makeText(ctx, "Quick install failed (code $status${if (why.isNotBlank()) ": $why" else ""}). Opening the normal installer.", android.widget.Toast.LENGTH_LONG).show()
+            Updater.lastDownloaded(ctx)?.let { try { Updater.viewInstall(ctx, it) } catch (_: Exception) {} }
+            return
+        }
         val confirm = (if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java) else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_INTENT))
             ?: return
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -150,12 +150,21 @@ object Updater {
                 sess.commit(cb.intentSender)
             }
         } catch (_: Exception) {
-            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apk)
-            ctx.startActivity(
-                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            viewInstall(ctx, apk)
         }
         return true
     }
+
+    /** The plain system installer ("open with"): the fallback when the session installer can't do it. */
+    fun viewInstall(ctx: Context, apk: File) {
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apk)
+        ctx.startActivity(
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }
+
+    /** The newest downloaded update, if one is waiting in the cache. */
+    fun lastDownloaded(ctx: Context): File? =
+        File(ctx.cacheDir, "updates").listFiles { f -> f.name.endsWith(".apk") }?.maxByOrNull { it.lastModified() }
 }

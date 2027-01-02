@@ -96,7 +96,7 @@ fun DetailScreen(vm: LibraryViewModel, nav: NavController, id: Long) {
         }
         item {
             Row(Modifier.padding(horizontal = 20.dp)) {
-                Poster(t.posterUrl, t.name, Modifier.width(100.dp))
+                Poster(t.posterUrl, t.name, Modifier.width(100.dp).posterShared(t.id, card = false))
                 Spacer(Modifier.width(16.dp))
                 Column {
                     Text(t.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)

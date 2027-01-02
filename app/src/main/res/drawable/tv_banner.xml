@@ -2,8 +2,10 @@
     android:width="320dp" android:height="180dp"
     android:viewportWidth="320" android:viewportHeight="180">
     <path android:fillColor="#FF0B1020" android:pathData="M0,0h320v180h-320z" />
+    <group android:translateX="5" android:translateY="-3.9">
     <path android:fillColor="#FFEF4444" android:strokeColor="#FFEF4444" android:strokeWidth="11.7" android:strokeLineJoin="round"
         android:pathData="M139.2,61.4 L139.2,116 L188.6,88.7 Z" />
     <path android:fillColor="#FFA78BFA" android:strokeColor="#FFA78BFA" android:strokeWidth="11.7" android:strokeLineJoin="round"
         android:pathData="M128.8,71.8 L128.8,126.4 L178.2,99.1 Z" />
+    </group>
 </vector>

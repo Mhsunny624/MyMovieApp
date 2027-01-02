@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 package com.mymovieapp.app.ui
 
 import androidx.compose.ui.focus.FocusRequester
@@ -166,14 +167,43 @@ fun Poster(url: String?, name: String, modifier: Modifier = Modifier, thumbFor: 
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+
+/** Phone: a poster grows into the detail screen. Set by App.kt around the screens; null on TV and for other screens. */
+val LocalSharedScope = compositionLocalOf<androidx.compose.animation.SharedTransitionScope?> { null }
+val LocalAnimScope = compositionLocalOf<androidx.compose.animation.AnimatedVisibilityScope?> { null }
+/** TV: called when a poster gets focus, so the screen can fade in a backdrop for it. */
+val LocalPosterFocus = compositionLocalOf<((LibraryItem) -> Unit)?> { null }
+
+object SharedPick {
+    var id by mutableLongStateOf(-1L)                 // the poster that was tapped last
+    val holders = HashMap<Pair<Any, Long>, Any>()     // one card per screen takes the shared element, even if a title shows in two rows
+}
+
+@Composable
+fun Modifier.posterShared(id: Long, card: Boolean): Modifier {
+    val ss = LocalSharedScope.current ?: return this
+    val av = LocalAnimScope.current ?: return this
+    if (card) {
+        if (SharedPick.id != id) return this
+        val mine = remember { Any() }
+        val key = av to id
+        val ok = remember(av) { SharedPick.holders.getOrPut(key) { mine } === mine }
+        DisposableEffect(av) { onDispose { if (SharedPick.holders[key] === mine) SharedPick.holders.remove(key) } }
+        if (!ok) return this
+    }
+    return with(ss) { this@posterShared.sharedElement(rememberSharedContentState("poster-$id"), av) }
+}
+
 @Composable
 fun PosterCard(item: LibraryItem, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
     val tvKeys = LocalIsTv.current
     val haptic = LocalHapticFeedback.current
     val buzzLong: (() -> Unit)? = onLongClick?.let { f -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); f() } }
-    Column(modifier.rememberFocus("t${item.title.id}").pressBounce().focusHighlight().tvLongPress(onLongClick).combinedClickable(onClick = onClick, onLongClick = if (tvKeys) null else buzzLong).padding(4.dp)) {
+    val onFocusItem = LocalPosterFocus.current
+    val go = { SharedPick.id = item.title.id; onClick() }
+    Column(modifier.rememberFocus("t${item.title.id}").onFocusChanged { if (it.hasFocus) onFocusItem?.invoke(item) }.pressBounce().focusHighlight().tvLongPress(onLongClick).combinedClickable(onClick = go, onLongClick = if (tvKeys) null else buzzLong).padding(4.dp)) {
         Box {
-            Poster(item.title.posterUrl, item.title.name, Modifier.fillMaxWidth(), thumbFor = item.videoUri)
+            Poster(item.title.posterUrl, item.title.name, Modifier.fillMaxWidth().posterShared(item.title.id, card = true), thumbFor = item.videoUri)
             if (item.watched) {
                 Box(
                     Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xAA000000)),
