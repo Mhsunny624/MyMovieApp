@@ -47,7 +47,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           mkdir -p testvid
           for n in "Test.Movie.2023.2160p.HDR.mkv" "Sample.Show.S01E01.mp4" "Sample.Show.S01E02.mp4"; do
-            ffmpeg -loglevel error -f lavfi -i "color=c=0x987a6a:size=1280x720:rate=24,drawbox=x=0:y=0:w=640:h=720:color=0x5a6a80:t=fill,format=yuv420p" -f lavfi -i sine=frequency=440:duration=30 -t 30 -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac "testvid/$n" || true
+            ffmpeg -loglevel error -f lavfi -i "color=c=0x987a6a:size=1280x720:rate=24,drawbox=x=0:y=0:w=640:h=720:color=0x5a6a80:t=fill,format=yuv420p" -f lavfi -i sine=frequency=440:duration=150 -t 150 -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac "testvid/$n" || true
           done
           ls -la testvid
 

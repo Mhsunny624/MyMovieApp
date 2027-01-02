@@ -37,9 +37,11 @@ adb shell "run-as $PKG ls -l cache/updates" >> $OUT/report.txt 2>&1
 adb shell am start -n $PKG/.MainActivity -a android.intent.action.VIEW -d "content://$PKG.fileprovider/updates/Sample.Show.S01E01.mp4" -t video/mp4 >> $OUT/report.txt 2>&1
 sleep 10; tap "Got it"; sleep 8; shot p_00_playing
 adb shell input tap 1200 540; sleep 1; shot p_01_controls
-for P in NORMAL DARK_ROOM VIVID CINEMA LIVELY WASHED_FIX NORMAL; do
-  adb shell "run-as $PKG sh -c 'echo $P > cache/testpicture.txt'"
-  sleep 4; shot "p_preset_$P_$RANDOM"; mv "$OUT/p_preset_$P_"*.png "$OUT/p_preset_${P}_$(date +%s).png" 2>/dev/null
+sleep 18; shot p_auto_a; sleep 25; shot p_auto_b
+k=0
+for P in NORMAL NIGHT LIVELY VIVID CINEMA DARK_ROOM WASHED_FIX NORMAL+SHARP; do
+  k=$((k+1)); adb shell "run-as $PKG sh -c 'echo $P > cache/testpicture.txt'"
+  sleep 4; shot "p_preset_${k}_$(echo $P|tr '+' '_')"
 done
 adb logcat -d > $OUT/logcat.txt
 grep -E "PICFILTER" $OUT/logcat.txt | tee -a $OUT/report.txt; grep -iE "vlc|adjust|videofilter|mediacodec|avcodec" $OUT/logcat.txt | tail -60 > $OUT/vlc_lines.txt
@@ -50,7 +52,7 @@ from PIL import Image
 for f in sorted(glob.glob('emu-out/p_*.png')):
     im=Image.open(f).convert('RGB'); w,h=im.size
     out=[]
-    for name,(x0,x1) in (('left',(.18,.30)),('right',(.66,.78))):
+    for name,(x0,x1) in (('left',(.18,.30)),('right',(.66,.78)),('edgeL',(.4935,.4995))):
         c=im.crop((int(w*x0),int(h*.30),int(w*x1),int(h*.60))).resize((20,20))
         px=list(c.getdata()); n=len(px)
         out.append('%s=(%.0f,%.0f,%.0f)'%(name,sum(p[0] for p in px)/n,sum(p[1] for p in px)/n,sum(p[2] for p in px)/n))
