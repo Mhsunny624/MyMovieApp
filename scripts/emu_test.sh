@@ -13,7 +13,8 @@ t=sys.argv[1].lower()
 try: root=ET.parse('/tmp/ui.xml').getroot()
 except Exception: sys.exit()
 for n in root.iter('node'):
-    if t in (n.get('text','')+' '+n.get('content-desc','')).lower():
+    tx=(n.get('text','') or n.get('content-desc','')).strip().lower()
+    if tx==t or (t=='picture' and tx.startswith('picture')):
         m=re.findall(r'\d+',n.get('bounds'))
         if len(m)==4: print((int(m[0])+int(m[2]))//2,(int(m[1])+int(m[3]))//2); break
 P
@@ -41,7 +42,8 @@ for P in Normal "Dark room" Vivid; do
   n=$(echo $P|tr -d ' ')
   opendd
   tap "$P"
-  sleep 14; shot "p_preset_$n"
+  sleep 3; adb shell input tap 1200 540; sleep 12; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml $OUT/ui_after_$n.xml >/dev/null 2>&1
+  sleep 1; shot "p_preset_$n"
 done
 adb logcat -d > $OUT/logcat.txt
 grep -E "PICFILTER" $OUT/logcat.txt | tee -a $OUT/report.txt; grep -iE "vlc|adjust|videofilter|mediacodec|avcodec" $OUT/logcat.txt | tail -60 > $OUT/vlc_lines.txt
