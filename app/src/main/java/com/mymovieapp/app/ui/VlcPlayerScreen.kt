@@ -198,6 +198,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
     var picture by remember { mutableStateOf(PicturePreset.NORMAL) }     // this session only
     var pictureManual by remember { mutableStateOf(false) }             // you picked one: Auto stays out of the way
     var pictureMenu by remember { mutableStateOf(false) }
+    val hapticTick = androidx.compose.ui.platform.LocalHapticFeedback.current   // a small tick every 1% while scrubbing
     var sharpen by remember { mutableStateOf(false) }
     var compare by remember { mutableStateOf(false) }                  // holding the Picture button shows the original
     val compared = remember { booleanArrayOf(false) }
@@ -1300,7 +1301,7 @@ fun VlcPlayerScreen(vm: LibraryViewModel, nav: NavController, type: String, id: 
                         } else {
                             Slider(
                                 value = dragFrac ?: if (lenMs > 0) (posMs.toFloat() / lenMs).coerceIn(0f, 1f) else 0f,
-                                onValueChange = { dragFrac = it; bump() },
+                                onValueChange = { v -> if ((v * 100).toInt() != ((dragFrac ?: -1f) * 100).toInt()) hapticTick.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); dragFrac = v; bump() },
                                 onValueChangeFinished = { dragFrac?.let { seekTo((it * lenMs).toLong()) }; dragFrac = null },
                                 colors = SliderDefaults.colors(
                                     thumbColor = Accent, activeTrackColor = Accent,

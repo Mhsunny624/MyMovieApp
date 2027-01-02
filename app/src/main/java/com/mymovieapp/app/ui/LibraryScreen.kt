@@ -59,6 +59,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.blur
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -425,7 +427,28 @@ trailingIcon = {
                 )
             }
             // TV has no pulling: a plain Box avoids the pull-to-refresh layers (lighter, no stray overlay while the screen opens).
-            if (tv) Box(Modifier.weight(1f).fillMaxWidth().background(Bg)) { gridBody() }
+            if (tv) {
+                // A big soft backdrop of the focused title fades in behind the shelves once focus has settled.
+                var focused by remember { mutableStateOf<LibraryItem?>(null) }
+                var shownBd by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(focused) {
+                    delay(300)
+                    shownBd = focused?.title?.let { it.backdropUrl ?: it.posterUrl }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth().background(Bg)) {
+                    androidx.compose.animation.Crossfade(targetState = shownBd, animationSpec = androidx.compose.animation.core.tween(700), label = "hero") { u ->
+                        if (u != null) Box(Modifier.fillMaxSize()) {
+                            coil.compose.AsyncImage(
+                                model = u, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize().softBlur(28)
+                            )
+                            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Bg, Bg.copy(alpha = 0.78f), Bg.copy(alpha = 0.55f)))))
+                            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Bg.copy(alpha = 0.3f), Bg))))
+                        }
+                    }
+                    CompositionLocalProvider(LocalPosterFocus provides { it: LibraryItem -> focused = it }) { gridBody() }
+                }
+            }
             else PullToRefreshBox(
                 isRefreshing = busy != null,
                 onRefresh = { if (busy == null) vm.rescanAll() },
@@ -462,3 +485,6 @@ object LibScroll {
         p.setUiStr("scroll", m.entries.joinToString(";") { "${it.key},${it.value.first},${it.value.second}" })
     }
 }
+
+/** Soft blur of a picture (Android 12+; older TVs just show it sharp and dark). */
+private fun Modifier.softBlur(dp: Int): Modifier = this.blur(dp.dp)

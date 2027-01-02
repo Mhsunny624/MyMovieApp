@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 package com.mymovieapp.app.ui
 
 import androidx.compose.foundation.background
@@ -213,13 +214,19 @@ fun LibraryApp(vm: LibraryViewModel = viewModel()) {
         // Screens switch instantly (old one removed at once, opaque background behind) so two screens never show through each other.
         val fadeIn = androidx.compose.animation.EnterTransition.None
         val fadeOut = androidx.compose.animation.fadeOut(androidx.compose.animation.core.snap())
+        // Phone: library <-> detail is a short cross-fade so the poster can grow into place. Everything else (and all of TV) stays instant.
+        val posterNav = { a: String?, b: String? -> !tv && ((a == "library" && b == "detail/{id}") || (a == "detail/{id}" && b == "library")) }
+        androidx.compose.animation.SharedTransitionLayout(Modifier.padding(pad)) {
+        CompositionLocalProvider(LocalSharedScope provides (if (tv) null else this)) {
         NavHost(
-            nav, startDestination = "library", modifier = Modifier.padding(pad).background(Bg),
-            enterTransition = { fadeIn }, exitTransition = { fadeOut },
-            popEnterTransition = { fadeIn }, popExitTransition = { fadeOut }
+            nav, startDestination = "library", modifier = Modifier.background(Bg),
+            enterTransition = { if (posterNav(initialState.destination.route, targetState.destination.route)) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(320)) else fadeIn },
+            exitTransition = { if (posterNav(initialState.destination.route, targetState.destination.route)) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(320)) else fadeOut },
+            popEnterTransition = { if (posterNav(initialState.destination.route, targetState.destination.route)) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(320)) else fadeIn },
+            popExitTransition = { if (posterNav(initialState.destination.route, targetState.destination.route)) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(320)) else fadeOut }
         ) {
             composable("search") { WithFocusMemory { SearchScreen(vm, nav) } }
-            composable("library") { WithFocusMemory { LibraryScreen(vm, nav) } }
+            composable("library") { CompositionLocalProvider(LocalAnimScope provides this) { WithFocusMemory { LibraryScreen(vm, nav) } } }
             composable("settings") { Opaque { SettingsScreen(vm, nav) } }
             composable("live") { WithFocusMemory { LiveTvScreen(vm, nav) } }
             composable("settings/libraries") { Opaque { LibrariesScreen(vm, nav) } }
@@ -236,7 +243,7 @@ fun LibraryApp(vm: LibraryViewModel = viewModel()) {
             composable("settings/stats") { Opaque { StatsScreen(vm, nav) } }
             composable("web") { WithFocusMemory { WebScreen(vm, nav) } }
             composable("detail/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
-                WithFocusMemory { DetailScreen(vm, nav, it.arguments!!.getLong("id")) }
+                CompositionLocalProvider(LocalAnimScope provides this) { WithFocusMemory { DetailScreen(vm, nav, it.arguments!!.getLong("id")) } }
             }
             composable(
                 "player/{type}/{id}",
@@ -274,6 +281,8 @@ fun LibraryApp(vm: LibraryViewModel = viewModel()) {
                     else -> VlcPlayerScreen(vm, nav, pType, pId, onFail = { fromVlc = true; engine = "exo" })
                 }
             }
+        }
+        }
         }
     }
 }
